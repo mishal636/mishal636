@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img src="assets/galaxy.svg" width="100%" alt="Repo galaxy: seven public repositories and the languages they use">
+  <img src="assets/galaxy.svg" width="100%" alt="Repo galaxy: all 12 repositories, sized by file count, and the languages they use">
 </p>
 
 ## Trust VerifEye
@@ -45,12 +45,12 @@ The code for these is private. Ask me if you'd like a walkthrough.
     <td width="50%"><img src="assets/card-8.svg" width="100%" alt="Trust VerifEye website (private)"></td>
   </tr>
   <tr>
-    <td width="50%"><img src="assets/card-9.svg" width="100%" alt="NOOP, an offline WHOOP companion (private)"></td>
-    <td width="50%"><img src="assets/card-10.svg" width="100%" alt="RPD command terminal (private)"></td>
+    <td width="50%"><img src="assets/card-9.svg" width="100%" alt="RPD command terminal (private)"></td>
+    <td width="50%"><img src="assets/card-10.svg" width="100%" alt="Rameirah approvals (private)"></td>
   </tr>
   <tr>
-    <td width="50%"><img src="assets/card-11.svg" width="100%" alt="Rameirah approvals (private)"></td>
-    <td width="50%"><a href="https://mishal.work"><img src="assets/card-12.svg" width="100%" alt="Portfolio site (private)"></a></td>
+    <td width="50%"><a href="https://mishal.work"><img src="assets/card-11.svg" width="100%" alt="Portfolio site (private)"></a></td>
+    <td width="50%"></td>
   </tr>
 </table>
 
