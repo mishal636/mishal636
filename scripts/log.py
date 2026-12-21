@@ -103,17 +103,96 @@ def haki(cx, cy, rx, ry, seed=3):
     return "".join(out)
 
 
+SEA = "#1d4a78"
+SEA_LIGHT = "#5f93c0"
+FOAM = "#fbf6ea"
+
+
+def wave(tx, ty, sx, sy, seed, uid):
+    """A great curling wave in the woodblock style, drawn curling right in its own frame
+    (base-left at 0,0, up is negative) and placed with translate and scale."""
+    rnd = random.Random(seed)
+    body = ("M0,0 C20,-120 60,-240 150,-270 C220,-292 290,-262 312,-214 C322,-190 302,-168 282,-178 "
+            "C300,-202 268,-234 230,-226 C182,-216 170,-150 210,-90 C250,-30 360,-10 520,0 Z")
+    out = [f'<g transform="translate({tx} {ty}) scale({sx} {sy})">',
+           f'<clipPath id="wc{uid}"><path d="{body}"/></clipPath>',
+           f'<path d="{body}" fill="url(#seag)" stroke="#0f2c4a" stroke-width="2.2" stroke-linejoin="round"/>',
+           f'<g clip-path="url(#wc{uid})">']
+    # pale streaks that follow the water up into the crest
+    for k in range(7):
+        x0 = 30 + k * 34
+        out.append(f'<path d="M{x0},4 C{x0 + 6},-80 {x0 + 30 - k * 2},-160 {120 + k * 22},-{250 - k * 12}" fill="none" '
+                   f'stroke="{FOAM}" stroke-opacity="{0.55 - k * 0.05:.2f}" stroke-width="1.6"/>')
+    out.append('</g>')
+
+    def bez(p0, p1, p2, p3, t):
+        u = 1 - t
+        return tuple(u**3 * a + 3 * u * u * t * b + 3 * u * t * t * c + t**3 * d for a, b, c, d in zip(p0, p1, p2, p3))
+
+    # foam along the crest: white lumps with an ink outline, then claws dropping off the lip
+    crest = [bez((60, -240), (90, -262), (120, -268), (150, -270), t / 6) for t in range(7)]
+    crest += [bez((150, -270), (220, -292), (290, -262), (312, -214), t / 10) for t in range(1, 11)]
+    for x, y in crest:
+        r = rnd.uniform(6, 11)
+        out.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{r:.1f}" fill="{FOAM}" stroke="#0f2c4a" stroke-width="1.3"/>')
+    for k in range(9):
+        x, y = bez((200, -282), (260, -284), (300, -250), (312, -212), k / 8)
+        out.append(f'<path d="M{x:.1f},{y:.1f} q{rnd.uniform(6, 12):.1f},{rnd.uniform(4, 10):.1f} {rnd.uniform(4, 9):.1f},{rnd.uniform(14, 22):.1f} '
+                   f'q-4,-6 -8,-4" fill="{FOAM}" stroke="#0f2c4a" stroke-width="1.1" stroke-linejoin="round"/>')
+    # spray flung off the tip, blinking softly
+    for k in range(16):
+        x, y = 300 + rnd.uniform(-20, 60), -240 + rnd.uniform(-60, 50)
+        out.append(f'<circle cx="{x:.0f}" cy="{y:.0f}" r="{rnd.uniform(1.6, 3.6):.1f}" fill="{FOAM}" stroke="#0f2c4a" stroke-width="0.8">'
+                   f'<animate attributeName="opacity" values="1;0.25;1" dur="{rnd.uniform(2, 4):.1f}s" begin="{rnd.uniform(0, 2):.1f}s" repeatCount="indefinite"/></circle>')
+    out.append('</g>')
+    return f'<g><animateTransform attributeName="transform" type="translate" values="0 0;0 -4;0 0" dur="6s" repeatCount="indefinite"/>{"".join(out)}</g>'
+
+
+def ukiyoe(W, H):
+    """An original woodblock-print scene: a red dawn band over a cream sky, birds, a snow-capped
+    mountain far off, a pine bough hanging into the corner and great waves in the sea."""
+    rnd = random.Random(21)
+    out = ['<defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1">'
+           '<stop offset="0" stop-color="#c2412f"/><stop offset="0.09" stop-color="#d9735a"/><stop offset="0.2" stop-color="#ecc9a4"/>'
+           '<stop offset="0.45" stop-color="#f1e4c7"/><stop offset="1" stop-color="#e9dcc0"/></linearGradient>'
+           f'<linearGradient id="seag" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{SEA_LIGHT}"/><stop offset="0.5" stop-color="{SEA}"/><stop offset="1" stop-color="#143656"/></linearGradient>'
+           '<linearGradient id="mtn" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7d8fa0"/><stop offset="1" stop-color="#a9b6bf"/></linearGradient>'
+           '<filter id="woodgrain" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="0.9 0.04" numOctaves="2" seed="4"/>'
+           '<feColorMatrix values="0 0 0 0 0.35  0 0 0 0 0.22  0 0 0 0 0.1  0 0 0 0.28 -0.1"/></filter></defs>',
+           f'<rect width="{W}" height="{H}" fill="url(#sky)"/>']
+    # a flock of birds drifting across the sky
+    birds = "".join(f'<path d="M{x:.0f},{y:.0f} q4,-4 8,0 q4,-4 8,0" fill="none" stroke="#2b2420" stroke-width="1.6" stroke-linecap="round"/>'
+                    for x, y in [(640 + rnd.uniform(0, 220), 26 + rnd.uniform(0, 50)) for _ in range(11)])
+    out.append(f'<g><animateTransform attributeName="transform" type="translate" values="0 0;-30 6;0 0" dur="18s" repeatCount="indefinite"/>{birds}</g>')
+    # the mountain, far off, with a jagged snow cap
+    out.append('<path d="M490,470 L598,412 Q650,374 678,346 L690,340 L702,346 Q730,374 782,412 L890,470 Z" fill="url(#mtn)" stroke="#4d5f70" stroke-width="1.2"/>'
+               '<path d="M650,374 Q670,354 678,346 L690,340 L702,346 Q710,354 730,374 L720,380 L712,370 L702,384 L692,372 L682,386 L672,372 L662,382 Z" fill="#fbf6ea" stroke="#4d5f70" stroke-width="1"/>')
+    # a low headland on the horizon
+    out.append('<path d="M420,470 Q450,450 490,454 Q520,444 556,460 L566,470 Z" fill="#4c6b5a" stroke="#2c4034" stroke-width="1"/>')
+    # the sea, with fine ripple lines
+    out.append(f'<rect x="0" y="466" width="{W}" height="{H - 466}" fill="url(#seag)"/>')
+    for k in range(14):
+        y = 476 + k * 6.5
+        x = rnd.uniform(420, 900)
+        out.append(f'<path d="M{x:.0f},{y:.0f} q10,-3 20,0 t20,0 t20,0" fill="none" stroke="{FOAM}" stroke-opacity="0.55" stroke-width="1"/>')
+    # a pine bough hanging into the top right corner
+    pine = ['<path d="M1004,-4 Q960,40 930,70 Q900,96 868,104" fill="none" stroke="#4a3221" stroke-width="7" stroke-linecap="round"/>',
+            '<path d="M960,40 Q940,30 912,34" fill="none" stroke="#4a3221" stroke-width="4" stroke-linecap="round"/>']
+    for x, y, r in [(870, 98, 26), (906, 70, 30), (940, 46, 24), (912, 30, 20), (972, 22, 26), (850, 112, 16)]:
+        pine.append(f'<ellipse cx="{x}" cy="{y}" rx="{r}" ry="{r * 0.42:.0f}" fill="#2f5a3c" stroke="#1c3524" stroke-width="1.2"/>')
+        for k in range(6):
+            pine.append(f'<path d="M{x - r * 0.8 + k * r * 0.32:.0f},{y + 2} l{rnd.uniform(-3, 3):.0f},-7" stroke="#6f9a6a" stroke-width="1"/>')
+    out.append(f'<g>{"".join(pine)}</g>')
+    out.append(wave(-70, H + 6, 1.15, 1.25, 7, "l"))
+    out.append(wave(W + 40, H + 6, -0.95, 0.62, 8, "r"))
+    out.append(f'<rect width="{W}" height="{H}" filter="url(#woodgrain)"/>')
+    return "".join(out)
+
+
 def wanted(total):
     W, H = 1000, 560
     bounty = f"{total * 1_000_000:,}"
     uri = avatar_uri()
-    rnd = random.Random(9)
-    stars = "".join(f'<circle cx="{rnd.uniform(0, W):.0f}" cy="{rnd.uniform(0, 300):.0f}" r="{rnd.choice([0.6, 0.9, 1.2])}" fill="#fff" opacity="{rnd.uniform(0.2, 0.7):.2f}"/>'
-                    for _ in range(70))
-    waves = "".join(
-        f'<path fill="{c}" d="M0,{y} q62,-{a} 125,0 t125,0 t125,0 t125,0 t125,0 t125,0 t125,0 t125,0 t125,0 V{H} H0Z">'
-        f'<animateTransform attributeName="transform" type="translate" values="0 0;-125 0" dur="{d}s" repeatCount="indefinite"/></path>'
-        for y, a, c, d in [(470, 14, "#0d3a5a", 7), (495, 12, "#0a2f4a", 5), (520, 10, "#072338", 4)])
     px, py, pw, ph = 76, 30, 360, 480
     poster = [f'<g transform="rotate(-2 {px + pw/2} {py + ph/2})">',
               wanted_poster(px, py, pw, ph, uri, bounty),
@@ -121,26 +200,23 @@ def wanted(total):
               f'<circle cx="{px + pw/2 + 6}" cy="{py + 12}" r="7" fill="{RED}"/><circle cx="{px + pw/2 + 4}" cy="{py + 10}" r="2.5" fill="#fff" opacity="0.6"/>']
     tx = 470
     lines = [
-        label(tx, 92, "CAPTAIN'S LOG", GOLD, 13),
-        f'<text x="{tx}" y="146" font-family="{SERIF}" font-size="42" font-weight="800" fill="#f6e7c1">Mishal Mohammed</text>',
-        f'<text x="{tx}" y="180" font-family="{SERIF}" font-size="18" font-style="italic" fill="#f6e7c1" fill-opacity="0.85">Cybersecurity student, University of Wollongong in Dubai</text>',
-        label(tx, 232, "WANTED FOR", GOLD, 12),
+        label(tx, 92, "CAPTAIN'S LOG", RED, 13),
+        f'<text x="{tx}" y="146" font-family="{SERIF}" font-size="42" font-weight="800" fill="#1f1610" stroke="#f3e8cf" stroke-width="4" paint-order="stroke">Mishal Mohammed</text>',
+        f'<text x="{tx}" y="180" font-family="{SERIF}" font-size="18" font-style="italic" fill="#3b2614" stroke="#f3e8cf" stroke-width="4" paint-order="stroke">Cybersecurity student, University of Wollongong in Dubai</text>',
+        label(tx, 232, "WANTED FOR", RED, 12),
     ]
     crimes = ["Finding the holes in websites and networks", "Building the thing that closes them",
               "Trust VerifEye, a browser extension that spots scams"]
     for k, c in enumerate(crimes):
         y = 264 + k * 30
-        lines.append(f'<path d="M{tx+2},{y-5} l6,-6 l6,6 l-6,6z" fill="{GOLD}"/>'
-                     f'<text x="{tx + 24}" y="{y}" font-family="{SERIF}" font-size="17" fill="#f6e7c1">{e(c)}</text>')
-    lines.append(f'<text x="{tx}" y="384" font-family="{SERIF}" font-size="15" fill="#f6e7c1" fill-opacity="0.75">'
+        lines.append(f'<path d="M{tx+2},{y-5} l6,-6 l6,6 l-6,6z" fill="{RED}"/>'
+                     f'<text x="{tx + 24}" y="{y}" font-family="{SERIF}" font-size="17" fill="#1f1610" stroke="#f3e8cf" stroke-width="4" paint-order="stroke">{e(c)}</text>')
+    lines.append(f'<text x="{tx}" y="384" font-family="{SERIF}" font-size="15" fill="#3b2614" stroke="#f3e8cf" stroke-width="4" paint-order="stroke">'
                  f'Last seen in Dubai · graduating 2027 · {plural(total, "contribution")} this year</text>')
-    lines.append(f'<text x="{tx}" y="414" font-family="{SERIF}" font-size="14" font-style="italic" fill="{GOLD}">The bounty rises with every contribution.</text>')
-    moon = (f'<circle cx="{W-90}" cy="80" r="30" fill="#f6e7c1" opacity="0.9"/><circle cx="{W-78}" cy="72" r="28" fill="#0b2238"/>')
-    body = ['<defs><linearGradient id="night" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b1a2e"/>'
-            '<stop offset="1" stop-color="#0f3352"/></linearGradient></defs>',
-            f'<rect width="{W}" height="{H}" rx="14" fill="url(#night)"/>', stars, moon,
-            f'<clipPath id="frame"><rect width="{W}" height="{H}" rx="14"/></clipPath><g clip-path="url(#frame)">{waves}'
+    lines.append(f'<text x="{tx}" y="414" font-family="{SERIF}" font-size="14" font-style="italic" fill="{RED}" stroke="#f3e8cf" stroke-width="4" paint-order="stroke">The bounty rises with every contribution.</text>')
+    body = [f'<clipPath id="frame"><rect width="{W}" height="{H}" rx="14"/></clipPath><g clip-path="url(#frame)">{ukiyoe(W, H)}'
             f'{haki(px + pw / 2, py + ph / 2, pw / 2, ph / 2)}</g>',
+            f'<rect x="1" y="1" width="{W - 2}" height="{H - 2}" rx="14" fill="none" stroke="#1a1410" stroke-width="3"/>',
             *poster, *lines]
     save("wanted.svg", svg(W, H, f"Wanted poster: Mishal, bounty {bounty}. Cybersecurity student at the University of Wollongong in Dubai.", "".join(body)))
 
