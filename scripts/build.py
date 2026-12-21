@@ -41,9 +41,9 @@ ISLANDS = [
 ]
 
 BLADES = [
-    ("SECURITY", "#a3231b", ["Kali Linux", "Burp Suite", "Nmap", "Metasploit", "Wireshark", "Nessus"]),
-    ("NETWORKS", "#2f5d8a", ["Packet Tracer", "VLANs", "ACLs", "Firewalls", "IPsec VPN"]),
-    ("CODE", "#3f6b2a", ["Python", "JavaScript", "Node.js", "Java", "C", "C++", "SQL"]),
+    ("SECURITY", "#5b2a9e", ["Kali Linux", "Burp Suite", "Nmap", "Metasploit", "Wireshark", "Nessus"]),
+    ("NETWORKS", "#2a2a2a", ["Packet Tracer", "VLANs", "ACLs", "Firewalls", "IPsec VPN"]),
+    ("CODE", "#a3231b", ["Python", "JavaScript", "Node.js", "Java", "C", "C++", "SQL"]),
 ]
 
 
@@ -191,13 +191,45 @@ def crew():
     save("crew.svg", svg(W, H, "Crew manifest: " + ", ".join(f"{l} {p:.0f}%" for l, p, _ in CREW), "".join(body)))
 
 
-def blade(x, y, length, color):
-    """A simple sword lying flat: blade to the right of the guard."""
-    return (f'<rect x="{x}" y="{y-3}" width="34" height="6" rx="2" fill="#2a1a0a"/>'
-            f'<g fill="none" stroke="#f6e7c1" stroke-opacity="0.6">' + "".join(f'<line x1="{x+5+k*7}" y1="{y-3}" x2="{x+9+k*7}" y2="{y+3}"/>' for k in range(4)) + '</g>'
-            f'<ellipse cx="{x+38}" cy="{y}" rx="4" ry="10" fill="{GOLD}" stroke="#2a1a0a"/>'
-            f'<path d="M{x+43},{y-3} L{x+length-14},{y-3} Q{x+length},{y-2} {x+length+4},{y+3} L{x+43},{y+3}Z" fill="#d9dde2" stroke="#59616b" stroke-width="0.8"/>'
-            f'<line x1="{x+46}" y1="{y+1}" x2="{x+length-8}" y2="{y+1}" stroke="{color}" stroke-opacity="0.8" stroke-width="1.2"/>')
+# Three katana, coloured like the reference set: (hilt wrap, wrap diamonds, blade spine, blade edge, wave pattern)
+SWORDS = {
+    "SECURITY": ("#5b2a9e", None, "#1d1630", "#d9dde2", ("#7b3fc4", "#2fa6b8")),
+    "NETWORKS": ("#f4f1ea", "#1a1a1a", "#141414", "#f7f7f7", None),
+    "CODE": ("#a3231b", "#1a1a1a", "#1b1b1b", "#e8e8f0", ("#5a3fd0", "#8e7cf0")),
+}
+
+
+def blade(x, y, name):
+    """A katana lying flat, hilt on the left. Blade drawn with a slight upward curve."""
+    wrap, diamond, spine, edge, wave = SWORDS[name]
+    gold, dark = "#c9a227", "#2a1a0a"
+    hx, hl = x, 66                       # hilt
+    gx = hx + hl                         # guard
+    bx, bl = gx + 12, 160                # blade
+    out = [f'<rect x="{hx}" y="{y-6}" width="{hl}" height="12" rx="3" fill="{wrap}" stroke="{dark}" stroke-width="0.8"/>']
+    if diamond:
+        out += [f'<path d="M{hx+8+k*9},{y} l4,-3.2 l4,3.2 l-4,3.2z" fill="{diamond}"/>' for k in range(6)]
+    else:  # plain lacquered hilt with gold bands and a little flower crest
+        out += [f'<rect x="{hx+14}" y="{y-5}" width="4" height="10" fill="{gold}"/>', f'<rect x="{hx+hl-14}" y="{y-5}" width="4" height="10" fill="{gold}"/>',
+                f'<circle cx="{hx+hl/2}" cy="{y}" r="2.2" fill="#f2d14b"/>']
+    out += [f'<rect x="{hx-5}" y="{y-5.5}" width="6" height="11" rx="2" fill="{gold}" stroke="{dark}" stroke-width="0.6"/>',
+            f'<ellipse cx="{gx+3}" cy="{y}" rx="4" ry="12" fill="{gold}" stroke="{dark}" stroke-width="0.8"/>',
+            f'<rect x="{gx+7}" y="{y-4.5}" width="6" height="9" fill="{gold}" stroke="{dark}" stroke-width="0.6"/>']
+    # blade: spine on top, edge below, rising slightly towards the tip
+    tip_x, tip_y = bx + bl, y - 9
+    out.append(f'<path d="M{bx},{y-6} Q{bx + bl*0.6},{y-7} {tip_x},{tip_y} Q{bx + bl*0.62},{y+3} {bx},{y+6}Z" fill="{edge}" stroke="#59616b" stroke-width="0.7"/>')
+    out.append(f'<path d="M{bx},{y-6} Q{bx + bl*0.6},{y-7} {tip_x},{tip_y} Q{bx + bl*0.6},{y-3.5} {bx},{y-0.5}Z" fill="{spine}"/>')
+    if wave:
+        c1, c2 = wave
+        pts = []
+        for k in range(17):
+            t = k / 16
+            px = bx + 4 + t * (bl - 14)
+            py = y + 2.6 - t * 7.5 + (1.6 if k % 2 else -0.8)
+            pts.append(f"{px:.1f},{py:.1f}")
+        out.append(f'<polyline points="{" ".join(pts)}" fill="none" stroke="{c1}" stroke-width="3.4" stroke-linejoin="round"/>')
+        out.append(f'<polyline points="{" ".join(pts)}" fill="none" stroke="{c2}" stroke-width="1.3" stroke-linejoin="round"/>')
+    return "".join(out)
 
 
 def arsenal():
@@ -205,9 +237,9 @@ def arsenal():
     rows = []
     y = 104
     for name, col, items in BLADES:
-        rows.append(blade(40, y - 12, 190, col))
+        rows.append(blade(44, y - 12, name))
         rows.append(f'<text x="44" y="{y+14}" font-family="{SERIF}" font-size="13" font-weight="800" letter-spacing="3" fill="{col}">{name}</text>')
-        x = 290
+        x = 300
         for it in items:
             w = len(it) * 8.0 + 26
             rows.append(f'<rect x="{x:.0f}" y="{y-20}" width="{w:.0f}" height="28" rx="4" fill="#fff8e6" fill-opacity="0.55" stroke="{col}" stroke-opacity="0.7"/>'
