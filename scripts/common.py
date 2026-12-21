@@ -1,44 +1,22 @@
-"""Shared drawing helpers for the profile README art."""
+"""Shared drawing helpers for the pirate-themed profile art."""
+import base64
+import os
 import random
 from xml.sax.saxutils import escape
 
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+ASSETS = os.path.join(ROOT, "assets")
+
+SERIF = "Georgia,'Times New Roman',Times,serif"
 MONO = "ui-monospace,SFMono-Regular,Menlo,Consolas,'Liberation Mono',monospace"
-SANS = "-apple-system,BlinkMacSystemFont,'Segoe UI',Helvetica,Arial,sans-serif"
-GOLD = "#f5c542"
-INK = "#f0f6fc"
-MUTED = "#8b949e"
-BG_TOP = "#0a1024"
-BG_BOTTOM = "#05070f"
+INK = "#3b2614"
+INK_SOFT = "#6b4a2b"
+RED = "#a3231b"
+GOLD = "#e8b64c"
 
 
 def e(text):
     return escape(str(text), {'"': "&quot;"})
-
-
-def stars(w, h, n, seed, twinkle=0.25):
-    rnd = random.Random(seed)
-    out = []
-    for _ in range(n):
-        x, y = rnd.uniform(0, w), rnd.uniform(0, h)
-        r = rnd.choice([0.5, 0.7, 0.9, 1.1, 1.3])
-        o = rnd.uniform(0.2, 0.85)
-        if rnd.random() < twinkle:
-            d = rnd.uniform(2, 6)
-            out.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{r}" fill="#fff" opacity="{o:.2f}">'
-                       f'<animate attributeName="opacity" values="{o:.2f};0.05;{o:.2f}" dur="{d:.1f}s" repeatCount="indefinite"/></circle>')
-        else:
-            out.append(f'<circle cx="{x:.1f}" cy="{y:.1f}" r="{r}" fill="#fff" opacity="{o:.2f}"/>')
-    return "".join(out)
-
-
-def panel(w, h, seed, n_stars=60, label=None):
-    """Dark rounded panel with a star field and an optional gold section label."""
-    lab = (f'<text x="36" y="44" font-family="{MONO}" font-size="12" font-weight="700" letter-spacing="3" fill="{GOLD}">{e(label)}</text>'
-           if label else "")
-    return (f'<defs><linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="{BG_TOP}"/>'
-            f'<stop offset="1" stop-color="{BG_BOTTOM}"/></linearGradient></defs>'
-            f'<rect width="{w}" height="{h}" rx="16" fill="url(#bg)"/>{stars(w, h, n_stars, seed)}'
-            f'<rect x="0.5" y="0.5" width="{w-1}" height="{h-1}" rx="16" fill="none" stroke="#1f2a44"/>{lab}')
 
 
 def svg(w, h, label, body):
@@ -46,23 +24,79 @@ def svg(w, h, label, body):
             f'viewBox="0 0 {w} {h}" role="img" aria-label="{e(label)}">{body}</svg>')
 
 
+def save(name, content):
+    with open(os.path.join(ASSETS, name), "w") as f:
+        f.write(content)
+
+
+def avatar_uri():
+    with open(os.path.join(ASSETS, "avatar.jpg"), "rb") as f:
+        return "data:image/jpeg;base64," + base64.b64encode(f.read()).decode()
+
+
+def paper_defs(uid, seed):
+    """Gradient, grain and vignette for an aged-paper sheet. uid keeps ids unique per file."""
+    return (f'<defs>'
+            f'<linearGradient id="pg{uid}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6e7c1"/>'
+            f'<stop offset="0.55" stop-color="#ecd5a0"/><stop offset="1" stop-color="#dcbd80"/></linearGradient>'
+            f'<radialGradient id="vg{uid}" cx="0.5" cy="0.5" r="0.75"><stop offset="0.6" stop-color="#5a3510" stop-opacity="0"/>'
+            f'<stop offset="1" stop-color="#5a3510" stop-opacity="0.45"/></radialGradient>'
+            f'<filter id="gr{uid}" x="0" y="0" width="100%" height="100%">'
+            f'<feTurbulence type="fractalNoise" baseFrequency="0.85" numOctaves="3" seed="{seed}" result="n"/>'
+            f'<feColorMatrix in="n" type="matrix" values="0 0 0 0 0.35  0 0 0 0 0.22  0 0 0 0 0.08  0 0 0 0.55 -0.12"/>'
+            f'<feComposite in2="SourceGraphic" operator="in"/></filter>'
+            f'</defs>')
+
+
+def paper(x, y, w, h, uid, seed=3, rx=6, border=True):
+    out = [paper_defs(uid, seed),
+           f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{rx}" fill="url(#pg{uid})"/>',
+           f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{rx}" fill="#000" filter="url(#gr{uid})"/>',
+           f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="{rx}" fill="url(#vg{uid})"/>']
+    if border:
+        out.append(f'<rect x="{x+10}" y="{y+10}" width="{w-20}" height="{h-20}" rx="3" fill="none" stroke="{INK_SOFT}" stroke-opacity="0.55" stroke-width="1.5"/>'
+                   f'<rect x="{x+15}" y="{y+15}" width="{w-30}" height="{h-30}" rx="2" fill="none" stroke="{INK_SOFT}" stroke-opacity="0.35"/>')
+    return "".join(out)
+
+
+def label(x, y, text, color=RED, size=12, anchor="start"):
+    return (f'<text x="{x}" y="{y}" text-anchor="{anchor}" font-family="{SERIF}" font-size="{size}" font-weight="700" '
+            f'letter-spacing="3" fill="{color}">{e(text)}</text>')
+
+
 # Languages: name, short mark, colour, text colour on the mark
 LANG = {
-    "HTML": ("HTML", "5", "#e34c26", "#fff"),
-    "Python": ("Python", "PY", "#3572a5", "#ffd43b"),
-    "JavaScript": ("JavaScript", "JS", "#f1e05a", "#1b1f24"),
-    "TypeScript": ("TypeScript", "TS", "#3178c6", "#fff"),
-    "CSS": ("CSS", "3", "#663399", "#fff"),
-    "Packet Tracer": ("Packet Tracer", "PT", "#1ba0d7", "#fff"),
-    "Markdown": ("Markdown", "MD", "#6e7681", "#fff"),
+    "HTML": ("5", "#c2410c", "#fff7e6"),
+    "Python": ("PY", "#2f5d8a", "#ffd76a"),
+    "JavaScript": ("JS", "#c9a227", "#2a1a08"),
+    "TypeScript": ("TS", "#2b5fa8", "#fff7e6"),
+    "CSS": ("3", "#6b3fa0", "#fff7e6"),
+    "Packet Tracer": ("PT", "#1b7fa8", "#fff7e6"),
+    "Markdown": ("MD", "#6b5a45", "#fff7e6"),
 }
 
 
-def lang_mark(x, y, size, lang, rx=None):
-    """A small rounded square with the language's short mark, top-left at x, y."""
-    _, mark, col, fg = LANG[lang]
-    rx = size * 0.22 if rx is None else rx
-    fs = size * (0.5 if len(mark) <= 2 else 0.36)
-    return (f'<rect x="{x}" y="{y}" width="{size}" height="{size}" rx="{rx:.1f}" fill="{col}"/>'
-            f'<text x="{x + size/2:.1f}" y="{y + size/2 + fs*0.36:.1f}" text-anchor="middle" font-family="{SANS}" '
-            f'font-size="{fs:.1f}" font-weight="800" fill="{fg}">{e(mark)}</text>')
+def seal(cx, cy, r, lang):
+    """A wax seal stamped with the language's mark."""
+    mark, col, fg = LANG[lang]
+    rnd = random.Random(lang)
+    pts = []
+    import math
+    for k in range(18):
+        a = k / 18 * 2 * math.pi
+        rr = r * (1.08 + rnd.uniform(-0.05, 0.07))
+        pts.append(f"{cx + rr*math.cos(a):.1f},{cy + rr*math.sin(a):.1f}")
+    fs = r * (0.78 if len(mark) <= 2 else 0.6)
+    return (f'<polygon points="{" ".join(pts)}" fill="{col}"/>'
+            f'<circle cx="{cx}" cy="{cy}" r="{r*0.78:.1f}" fill="none" stroke="{fg}" stroke-opacity="0.45" stroke-width="1.2"/>'
+            f'<text x="{cx}" y="{cy + fs*0.36:.1f}" text-anchor="middle" font-family="{SERIF}" font-size="{fs:.1f}" font-weight="900" fill="{fg}">{e(mark)}</text>')
+
+
+def jolly_roger(cx, cy, s, color="#f6e7c1"):
+    """An original skull over two crossed blades, scaled by s (about 1 = 60px wide)."""
+    return (f'<g transform="translate({cx} {cy}) scale({s})" fill="{color}" stroke="{color}">'
+            f'<g stroke-width="5" stroke-linecap="round"><line x1="-30" y1="-22" x2="30" y2="26"/><line x1="30" y1="-22" x2="-30" y2="26"/></g>'
+            f'<g stroke-width="2" fill="none"><line x1="-24" y1="-30" x2="-36" y2="-14"/><line x1="24" y1="-30" x2="36" y2="-14"/></g>'
+            f'<path stroke="none" d="M-17,-6 a17,17 0 1,1 34,0 v8 h-6 v6 h-22 v-6 h-6z"/>'
+            f'<g fill="#1a1208" stroke="none"><circle cx="-7" cy="-4" r="4.5"/><circle cx="7" cy="-4" r="4.5"/>'
+            f'<path d="M0,2 l-3,5 h6z"/><rect x="-8" y="9" width="2" height="5"/><rect x="-1" y="9" width="2" height="5"/><rect x="6" y="9" width="2" height="5"/></g></g>')
