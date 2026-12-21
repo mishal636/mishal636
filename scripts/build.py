@@ -8,7 +8,7 @@ The wanted poster and the ship's log are drawn by scripts/log.py, which a GitHub
 import math
 import random
 
-from common import (GOLD, INK, INK_SOFT, LANG, MONO, RED, SERIF, e, jolly_roger, label, paper, save, seal, svg)
+from common import (GOLD, INK, INK_SOFT, LANG, MONO, RED, SERIF, e, jolly_roger, label, paper, paper_defs, save, seal, svg)
 
 # Share of code across all repos, in bytes, from GitHub's languages API (NOOP left out).
 CREW = [("HTML", 28.8, "Shipwright"), ("Python", 22.7, "Navigator"), ("JavaScript", 21.2, "Sniper"),
@@ -70,86 +70,230 @@ NOTES = {
     "rpd-portal": "roster, armory, audit log", "rameirah-approvals": "review queue and PINs",
     "mishal-portfolio-cybersec": "mishal.work",
 }
-SPOTS = [(round(95 + i * 81), 232 if i % 2 == 0 else 345) for i in range(11)]
+# Hand-placed X marks, scattered across the archipelago in trail order, and the chest's own isle.
+SPOTS = [(120, 230), (200, 385), (370, 185), (390, 415), (505, 375), (615, 195),
+         (690, 330), (815, 245), (745, 445), (865, 425), (935, 300)]
+CHEST = (945, 474)
+# The islands: centre, radii, outline seed, points, roughness and tilt in degrees.
+ISLES = [(160, 300, 118, 145, "west", 30, 0.16, 8), (400, 192, 112, 58, "north", 22, 0.2, -12),
+         (440, 400, 125, 66, "south", 24, 0.18, 9), (652, 262, 86, 112, "mid", 24, 0.2, 18),
+         (822, 268, 66, 78, "ne", 20, 0.22, -25), (800, 434, 108, 50, "se", 22, 0.2, -6),
+         (935, 300, 26, 22, "isle", 14, 0.2, 0), (945, 482, 32, 14, "chest", 16, 0.18, 0),
+         (752, 86, 28, 13, "skull", 16, 0.2, 0), (66, 470, 22, 10, "w", 14, 0.2, 0)]
 
 
-def noisy_blob(cx, cy, rx, ry, seed, n=48, rough=0.12):
+def noisy_blob(cx, cy, rx, ry, seed, n=48, rough=0.12, rot=0):
     rnd = random.Random(seed)
+    c, sn = math.cos(math.radians(rot)), math.sin(math.radians(rot))
     pts = []
     for k in range(n):
         a = k / n * 2 * math.pi
         f = 1 + rnd.uniform(-rough, rough)
-        pts.append((cx + rx * f * math.cos(a), cy + ry * f * math.sin(a)))
-    return "M" + " L".join(f"{x:.1f},{y:.1f}" for x, y in pts) + "Z"
+        dx, dy = rx * f * math.cos(a), ry * f * math.sin(a)
+        pts.append((cx + dx * c - dy * sn, cy + dx * sn + dy * c))
+    # smooth the outline: curve through the midpoints, using each point as the control
+    mids = [((pts[k][0] + pts[(k + 1) % n][0]) / 2, (pts[k][1] + pts[(k + 1) % n][1]) / 2) for k in range(n)]
+    d = f"M{mids[-1][0]:.1f},{mids[-1][1]:.1f}"
+    for k in range(n):
+        d += f" Q{pts[k][0]:.1f},{pts[k][1]:.1f} {mids[k][0]:.1f},{mids[k][1]:.1f}"
+    return d + "Z"
+
+
+def torn_rect(x, y, w, h, seed, amp=2.2, n=60):
+    """A rectangle with ragged, torn edges."""
+    rnd = random.Random(seed)
+    pts = []
+    for (x0, y0, x1, y1) in [(x, y, x + w, y), (x + w, y, x + w, y + h), (x + w, y + h, x, y + h), (x, y + h, x, y)]:
+        for k in range(n):
+            t = k / n
+            px, py = x0 + (x1 - x0) * t, y0 + (y1 - y0) * t
+            j = rnd.uniform(-amp, amp) + (rnd.uniform(-amp * 2.5, 0) if rnd.random() < 0.05 else 0)
+            pts.append((px + (j if x0 == x1 else 0) * (1 if x0 == x else -1), py + (j if y0 == y1 else 0) * (1 if y0 == y else -1)))
+    return "M" + " L".join(f"{px:.1f},{py:.1f}" for px, py in pts) + "Z"
 
 
 def x_mark(x, y, s=9):
     return (f'<g><animateTransform attributeName="transform" type="translate" values="0 0;0 -1.5;0 0" dur="2.5s" repeatCount="indefinite"/>'
-            f'<path d="M{x-s},{y-s} L{x+s},{y+s} M{x+s},{y-s} L{x-s},{y+s}" stroke="{RED}" stroke-width="4" stroke-linecap="round"/></g>')
+            f'<path d="M{x-s+1},{y-s+2} L{x+s+1},{y+s+2} M{x+s+1},{y-s+2} L{x-s+1},{y+s+2}" stroke="#4a0d08" stroke-opacity="0.35" stroke-width="5" stroke-linecap="round"/>'
+            f'<path d="M{x-s},{y-s} L{x+s},{y+s} M{x+s},{y-s} L{x-s},{y+s}" stroke="{RED}" stroke-width="4.2" stroke-linecap="round"/>'
+            f'<path d="M{x-s+2},{y-s+1} L{x+s-1},{y+s-2}" stroke="#d4473a" stroke-width="1.2" stroke-linecap="round"/></g>')
+
+
+def mountain(x, y, s):
+    return (f'<path d="M{x-s},{y} L{x},{y-s*1.3} L{x+s},{y}Z" fill="#cdb27a"/>'
+            f'<path d="M{x},{y-s*1.3} L{x+s},{y} L{x+s*0.15},{y}Z" fill="{INK_SOFT}" fill-opacity="0.35"/>'
+            f'<path d="M{x-s},{y} L{x},{y-s*1.3} L{x+s},{y}" fill="none" stroke="{INK}" stroke-width="1.2" stroke-linejoin="round"/>'
+            f'<path d="M{x-s*0.25},{y-s*0.95} L{x},{y-s*1.3} L{x+s*0.22},{y-s*0.98}" fill="#f6e7c1" fill-opacity="0.8"/>')
+
+
+def tree(x, y, s=5):
+    return (f'<line x1="{x}" y1="{y}" x2="{x}" y2="{y+s*0.9}" stroke="{INK}" stroke-width="1"/>'
+            f'<path d="M{x-s},{y+1} L{x},{y-s*1.8} L{x+s},{y+1}Z" fill="#5d7f3e" stroke="{INK}" stroke-width="0.8"/>')
+
+
+def chest(x, y):
+    """A small treasure chest with a glint."""
+    return (f'<rect x="{x-13}" y="{y-8}" width="26" height="15" rx="1.5" fill="#7a4a1c" stroke="{INK}"/>'
+            f'<path d="M{x-13},{y-8} q13,-12 26,0z" fill="#8d5a26" stroke="{INK}"/>'
+            f'<rect x="{x-13}" y="{y-9}" width="26" height="3" fill="{GOLD}"/>'
+            f'<rect x="{x-3}" y="{y-7}" width="6" height="7" fill="{GOLD}" stroke="{INK}" stroke-width="0.6"/>'
+            f'<line x1="{x-8}" y1="{y-8}" x2="{x-8}" y2="{y+7}" stroke="{GOLD}" stroke-width="1.5"/><line x1="{x+8}" y1="{y-8}" x2="{x+8}" y2="{y+7}" stroke="{GOLD}" stroke-width="1.5"/>'
+            f'<path d="M{x+9},{y-22} l2,5 l5,2 l-5,2 l-2,5 l-2,-5 l-5,-2 l5,-2z" fill="#fff3b0">'
+            f'<animate attributeName="opacity" values="0;1;0" dur="1.8s" repeatCount="indefinite"/></path>')
+
+
+def serpent(x, y):
+    """A sea serpent's humps rising and sinking."""
+    humps = "".join(f'<path d="M{x + k*22},{y} q11,-16 22,0" fill="#3f6b5a" stroke="{INK}" stroke-width="1.2"/>' for k in range(3))
+    head = (f'<path d="M{x + 66},{y} q6,-26 20,-24 q10,2 8,9 l-9,-1 q-6,0 -8,16z" fill="#3f6b5a" stroke="{INK}" stroke-width="1.2"/>'
+            f'<circle cx="{x + 89}" cy="{y - 21}" r="1.4" fill="{INK}"/>'
+            f'<path d="M{x - 8},{y} q4,-8 8,0" fill="#3f6b5a" stroke="{INK}" stroke-width="1.2"/>')
+    ripples = "".join(f'<path d="M{x - 12 + k*24},{y + 3} q6,3 12,0" fill="none" stroke="{INK_SOFT}" stroke-opacity="0.6"/>' for k in range(5))
+    return (f'<g><animateTransform attributeName="transform" type="translate" values="0 2;0 -2;0 2" dur="4s" repeatCount="indefinite"/>'
+            f'{humps}{head}</g>{ripples}')
+
+
+def rose(cx, cy, r):
+    out = [f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="#f6e7c1" fill-opacity="0.35" stroke="{INK}" stroke-width="1.2"/>',
+           f'<circle cx="{cx}" cy="{cy}" r="{r - 6}" fill="none" stroke="{INK}" stroke-opacity="0.5"/>']
+    for k in range(32):
+        a = k * math.pi / 16
+        r1 = r - (4 if k % 4 else 6)
+        out.append(f'<line x1="{cx + r1*math.sin(a):.1f}" y1="{cy - r1*math.cos(a):.1f}" x2="{cx + r*math.sin(a):.1f}" y2="{cy - r*math.cos(a):.1f}" '
+                   f'stroke="{INK}" stroke-opacity="0.6" stroke-width="0.8"/>')
+    for k in range(16):
+        a = k * math.pi / 8
+        ln = (r - 8) if k % 4 == 0 else ((r - 16) if k % 2 == 0 else (r - 24))
+        w = 7 if k % 4 == 0 else (5 if k % 2 == 0 else 3)
+        x2, y2 = cx + ln * math.sin(a), cy - ln * math.cos(a)
+        xl, yl = cx + w * math.sin(a + math.pi / 2), cy - w * math.cos(a + math.pi / 2)
+        xr, yr = cx + w * math.sin(a - math.pi / 2), cy - w * math.cos(a - math.pi / 2)
+        fill = RED if k == 0 else (INK if k % 4 == 0 else INK_SOFT)
+        out.append(f'<path d="M{xl:.1f},{yl:.1f} L{x2:.1f},{y2:.1f} L{cx:.1f},{cy:.1f}Z" fill="{fill}" fill-opacity="0.85"/>'
+                   f'<path d="M{xr:.1f},{yr:.1f} L{x2:.1f},{y2:.1f} L{cx:.1f},{cy:.1f}Z" fill="#f6e7c1" fill-opacity="0.9" stroke="{INK}" stroke-width="0.5"/>')
+    out.append(f'<circle cx="{cx}" cy="{cy}" r="3" fill="{GOLD}" stroke="{INK}"/>')
+    for k, letter in enumerate("NESW"):
+        a = k * math.pi / 2
+        out.append(f'<text x="{cx + (r + 9)*math.sin(a):.1f}" y="{cy - (r + 9)*math.cos(a) + 4:.1f}" text-anchor="middle" font-family="{SERIF}" '
+                   f'font-size="{13 if k == 0 else 10}" font-weight="800" fill="{RED if k == 0 else INK}">{letter}</text>')
+    return "".join(out)
 
 
 def treasure_map():
-    W, H = 1000, 500
+    W, H = 1000, 540
     rnd = random.Random(5)
-    body = [paper(0, 0, W, H, "t", seed=8, rx=10, border=False)]
-    # land: one big continent plus a few isles, inked and shaded along the coast
-    land = noisy_blob(505, 292, 485, 172, "main", 40, 0.05)
-    isles = [noisy_blob(cx, cy, rx, ry, f"isle{k}", 24, 0.22) for k, (cx, cy, rx, ry) in enumerate([(48, 482, 30, 12), (968, 480, 22, 10)])]
-    for d in [land, *isles]:
-        body.append(f'<path d="{d}" fill="none" stroke="{INK_SOFT}" stroke-opacity="0.3" stroke-width="8"/>'
-                    f'<path d="{d}" fill="#d9bc82" fill-opacity="0.55" stroke="{INK}" stroke-width="1.6" stroke-linejoin="round"/>')
-    # sea marks, mountains and trees in ink
-    for _ in range(24):
-        x = rnd.uniform(30, W - 30)
-        y = rnd.uniform(92, 108) if rnd.random() < 0.5 else rnd.uniform(478, 492)
-        body.append(f'<path d="M{x:.0f},{y:.0f} q5,-4 10,0 q5,4 10,0" fill="none" stroke="{INK_SOFT}" stroke-opacity="0.5" stroke-width="1.2"/>')
-    for _ in range(40):
-        x, y = rnd.uniform(90, 920), rnd.uniform(272, 318)
-        if min(abs(x - sx) for sx, sy in SPOTS) < 26:
-            continue
-        if rnd.random() < 0.5:
-            body.append(f'<path d="M{x-9:.0f},{y:.0f} L{x:.0f},{y-13:.0f} L{x+9:.0f},{y:.0f}" fill="none" stroke="{INK}" stroke-opacity="0.6" stroke-width="1.3"/>'
-                        f'<path d="M{x-1:.0f},{y-11:.0f} L{x+3:.0f},{y-5:.0f}" stroke="{INK}" stroke-opacity="0.5"/>')
-        else:
-            body.append(f'<circle cx="{x:.0f}" cy="{y-8:.0f}" r="5" fill="none" stroke="#3f6b2a" stroke-opacity="0.7" stroke-width="1.3"/>'
-                        f'<line x1="{x:.0f}" y1="{y-3:.0f}" x2="{x:.0f}" y2="{y+2:.0f}" stroke="{INK}" stroke-opacity="0.6"/>')
-    # the trail: a dotted red line from the landing to the last X, uncovered once as the map loads
-    pts = [(40, 300)] + SPOTS
+    sheet = torn_rect(10, 10, W - 20, H - 20, "sheet", 2.4)
+    fx0, fy0, fx1, fy1 = 34, 34, W - 34, H - 34          # the inked frame
+    body = [paper_defs("t", 8),
+            '<defs><radialGradient id="burnt" cx="0.5" cy="0.5" r="0.7"><stop offset="0.7" stop-color="#3a2108" stop-opacity="0"/>'
+            '<stop offset="0.93" stop-color="#3a2108" stop-opacity="0.45"/><stop offset="1" stop-color="#1c0e02" stop-opacity="0.85"/></radialGradient>'
+            '<pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(35)">'
+            f'<line x1="0" y1="0" x2="0" y2="6" stroke="{INK}" stroke-width="0.7"/></pattern>'
+            '<linearGradient id="landg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#d8c088"/><stop offset="1" stop-color="#c6a96c"/></linearGradient></defs>',
+            f'<path d="{sheet}" transform="translate(5 7)" fill="#000" opacity="0.4"/>',
+            f'<clipPath id="sheetclip"><path d="{sheet}"/></clipPath><g clip-path="url(#sheetclip)">',
+            f'<rect width="{W}" height="{H}" fill="url(#pgt)"/><rect width="{W}" height="{H}" fill="#000" filter="url(#grt)"/>',
+            # a pale sea wash inside the frame
+            f'<rect x="{fx0}" y="{fy0}" width="{fx1 - fx0}" height="{fy1 - fy0}" fill="#7fa6a8" opacity="0.16"/>']
+    # latitude and longitude lines, and rhumb lines fanning out from the compass
+    for gx in range(fx0 + 93, fx1, 93):
+        body.append(f'<line x1="{gx}" y1="{fy0}" x2="{gx}" y2="{fy1}" stroke="{INK}" stroke-opacity="0.12" stroke-dasharray="1 4"/>')
+    for gy in range(fy0 + 94, fy1, 94):
+        body.append(f'<line x1="{fx0}" y1="{gy}" x2="{fx1}" y2="{gy}" stroke="{INK}" stroke-opacity="0.12" stroke-dasharray="1 4"/>')
+    rcx, rcy = W - 100, 102
+    for k in range(16):
+        a = k * math.pi / 8
+        body.append(f'<line x1="{rcx}" y1="{rcy}" x2="{rcx + 1400*math.sin(a):.0f}" y2="{rcy - 1400*math.cos(a):.0f}" stroke="{RED if k % 4 == 0 else INK}" stroke-opacity="0.1" stroke-width="0.8"/>')
+    # the archipelago: islands of different shapes and sizes, each with water lines round its coast
+    lands = [noisy_blob(cx, cy, rx, ry, seed, n, rough, rot) for cx, cy, rx, ry, seed, n, rough, rot in ISLES]
+    for d in lands:
+        for wdt, op in [(22, 0.07), (14, 0.1), (7, 0.16)]:
+            body.append(f'<path d="{d}" fill="none" stroke="#2f5d6a" stroke-opacity="{op}" stroke-width="{wdt}" stroke-linejoin="round"/>')
+    for k, d in enumerate(lands):
+        body.append(f'<path d="{d}" fill="url(#landg)" stroke="{INK}" stroke-width="1.8" stroke-linejoin="round"/>'
+                    f'<clipPath id="lc{k}"><path d="{d}"/></clipPath><g clip-path="url(#lc{k})"><path d="{d}" fill="url(#hatch)" opacity="0.08"/></g>')
+    # place each note's tag where it fits: above, below, left or right of its X
+    taken = [(40, 46, 460, 104), (844, 44, 960, 162), (CHEST[0] - 160, CHEST[1] - 16, CHEST[0] + 22, CHEST[1] + 12)] + [(x - 14, y - 14, x + 14, y + 14) for x, y in SPOTS]
+    tags = []
+
+    def free(r):
+        if r[0] < 42 or r[2] > 958 or r[1] < 42 or r[3] > 498:
+            return False
+        return all(r[2] < t[0] or r[0] > t[2] or r[3] < t[1] or r[1] > t[3] for t in taken)
+
+    for i, (x, y) in enumerate(SPOTS):
+        tw = 144
+        # the 9th tag goes to the left so the 10th has room above its X
+        for dx, dy in ([(-92, 0)] if i == 8 else []) + [(0, -50), (0, 50), (-92, 0), (92, 0), (-70, -46), (70, -46), (-70, 46), (70, 46)]:
+            r = (x + dx - tw / 2, y + dy - 22, x + dx + tw / 2, y + dy + 22)
+            if free(r):
+                break
+        taken.append(r)
+        tags.append(r)
+    # mountains and forests where nothing else sits
+    for k, (cx, cy, rx, ry, *_rest) in enumerate(ISLES):
+        for _ in range(int(rx * ry / 1400)):
+            for _try in range(12):
+                x, y = cx + rnd.uniform(-0.75, 0.75) * rx, cy + rnd.uniform(-0.6, 0.6) * ry
+                if ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 < 0.45 and free((x - 14, y - 20, x + 14, y + 6)):
+                    body.append(mountain(x, y, rnd.uniform(8, 12)) if rnd.random() < 0.5 else (tree(x - 5, y) + tree(x + 4, y + 3)))
+                    taken.append((x - 14, y - 20, x + 14, y + 6))
+                    break
+    # a river on the big western island
+    body.append(f'<path d="M178,268 q-18,26 4,48 q20,22 -8,44 q-14,14 -4,40" fill="none" stroke="#4f8a9a" stroke-width="2.2" stroke-opacity="0.75"/>')
+    # the trail winds from the landing to each X in turn, then on to the chest
+    pts = [(46, 320)] + SPOTS + [CHEST]
     segs = [f"M{pts[0][0]},{pts[0][1]}"]
-    for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
-        segs.append(f"Q{(x0 + x1)/2 + (y1 - y0) * 0.15:.0f},{(y0 + y1)/2 - (x1 - x0) * 0.15:.0f} {x1},{y1}")
+    for k, ((x0, y0), (x1, y1)) in enumerate(zip(pts, pts[1:])):
+        bend = 0.28 if k % 2 else -0.22
+        segs.append(f"Q{(x0 + x1)/2 + (y1 - y0) * bend:.0f},{(y0 + y1)/2 - (x1 - x0) * bend:.0f} {x1},{y1}")
     trail = " ".join(segs)
-    body.append(f'<path d="{trail}" fill="none" stroke="{RED}" stroke-opacity="0.75" stroke-width="2.2" stroke-dasharray="2 6" stroke-linecap="round"/>')
-    # an X and a hand-written note for each project
-    for i, ((x, y), isl) in enumerate(zip(SPOTS, ISLANDS)):
+    body.append(f'<path d="{trail}" fill="none" stroke="{RED}" stroke-opacity="0.8" stroke-width="2.4" stroke-dasharray="3 7" stroke-linecap="round">'
+                f'<animate attributeName="stroke-dashoffset" values="0;-40" dur="3s" repeatCount="indefinite"/></path>')
+    # marks and notes
+    for i, ((x, y), isl, r) in enumerate(zip(SPOTS, ISLANDS, tags)):
         repo, title, _, lang, files, private = isl
         body.append(x_mark(x, y))
-        ny = y - 52 if i % 2 == 0 else y + 30
+        tx, ty = (r[0] + r[2]) / 2, r[1]
+        name = title if len(title) <= 18 else title[:17] + "…"
         meta = f"{files} file{'s' if files != 1 else ''}" + (" · private" if private else "")
-        body.append(f'<text x="{x}" y="{ny}" text-anchor="middle" font-family="{SERIF}" font-size="13" font-style="italic" font-weight="700" fill="{INK}">'
-                    f'<tspan fill="{RED}">{i+1:02d}</tspan> {e(title if len(title) <= 20 else title[:19] + "…")}</text>'
-                    f'<text x="{x}" y="{ny + 15}" text-anchor="middle" font-family="{SERIF}" font-size="11" font-style="italic" fill="{INK_SOFT}">{e(NOTES[repo])}</text>'
-                    f'<text x="{x}" y="{ny + 28}" text-anchor="middle" font-family="{SERIF}" font-size="10" fill="{INK_SOFT}" fill-opacity="0.85">{e(meta)}</text>')
-    # compass rose in ink
-    cx, cy = W - 72, 78
-    rose = [f'<circle cx="{cx}" cy="{cy}" r="38" fill="none" stroke="{INK}" stroke-opacity="0.6"/>'
-            f'<circle cx="{cx}" cy="{cy}" r="31" fill="none" stroke="{INK}" stroke-opacity="0.35" stroke-dasharray="2 3"/>']
-    for k in range(8):
-        a = k * math.pi / 4
-        ln = 34 if k % 2 == 0 else 20
-        x2, y2 = cx + ln * math.sin(a), cy - ln * math.cos(a)
-        xl, yl = cx + 5 * math.sin(a + math.pi / 2), cy - 5 * math.cos(a + math.pi / 2)
-        xr, yr = cx + 5 * math.sin(a - math.pi / 2), cy - 5 * math.cos(a - math.pi / 2)
-        rose.append(f'<path d="M{xl:.1f},{yl:.1f} L{x2:.1f},{y2:.1f} L{xr:.1f},{yr:.1f}Z" fill="{RED if k == 0 else INK}" fill-opacity="{0.9 if k == 0 else 0.55}"/>')
-    rose.append(f'<text x="{cx}" y="{cy-42}" text-anchor="middle" font-family="{SERIF}" font-size="12" font-weight="700" fill="{INK}">N</text>')
-    body.append("".join(rose))
-    # title cartouche, a little ship and a flag mark
-    body.append(f'<rect x="28" y="24" width="430" height="58" rx="4" fill="#f6e7c1" fill-opacity="0.6" stroke="{INK}" stroke-width="1.4"/>'
-                f'<rect x="33" y="29" width="420" height="48" rx="3" fill="none" stroke="{INK}" stroke-opacity="0.45"/>'
-                f'<text x="243" y="54" text-anchor="middle" font-family="{SERIF}" font-size="20" font-weight="800" letter-spacing="3" fill="{INK}">TREASURE MAP</text>'
-                f'<text x="243" y="71" text-anchor="middle" font-family="{SERIF}" font-size="12" font-style="italic" fill="{INK_SOFT}">eleven projects buried along the trail · X marks the spot</text>')
-    body.append(f'<g><animateTransform attributeName="transform" type="translate" values="560 100;580 97;560 100" dur="6s" repeatCount="indefinite"/>{ship(0.75)}</g>')
-    save("treasure.svg", svg(W, H, "Treasure map: a red X for each of my 11 projects, joined by a dotted trail", "".join(body)))
+        body.append(f'<rect x="{r[0]:.0f}" y="{r[1]:.0f}" width="{r[2] - r[0]:.0f}" height="44" rx="3" fill="#f6e7c1" fill-opacity="0.85" stroke="{INK_SOFT}" stroke-opacity="0.6"/>'
+                    f'<text x="{tx:.0f}" y="{ty + 15:.0f}" text-anchor="middle" font-family="{SERIF}" font-size="12.5" font-style="italic" font-weight="700" fill="{INK}">'
+                    f'<tspan fill="{RED}">{i+1:02d}</tspan> {e(name)}</text>'
+                    f'<text x="{tx:.0f}" y="{ty + 28:.0f}" text-anchor="middle" font-family="{SERIF}" font-size="10.5" font-style="italic" fill="{INK_SOFT}">{e(NOTES[repo])}</text>'
+                    f'<text x="{tx:.0f}" y="{ty + 39:.0f}" text-anchor="middle" font-family="{SERIF}" font-size="9.5" fill="{INK_SOFT}" fill-opacity="0.9">{e(meta)}</text>')
+    # the treasure, a skull rock, a serpent and a ship
+    body.append(chest(*CHEST))
+    body.append(f'<text x="{CHEST[0] - 22}" y="{CHEST[1] + 4}" text-anchor="end" font-family="{SERIF}" font-size="12" font-style="italic" font-weight="700" fill="{INK}">next stop: your team?</text>')
+    body.append(jolly_roger(752, 80, 0.32, INK))
+    body.append(f'<text x="752" y="66" text-anchor="middle" font-family="{SERIF}" font-size="9" font-style="italic" fill="{INK_SOFT}">skull rock</text>')
+    body.append(serpent(470, 492))
+    body.append(f'<g><animateMotion path="M560,84 q60,-12 110,0" dur="14s" repeatCount="indefinite" keyPoints="0;1;0" keyTimes="0;0.5;1" calcMode="linear"/>{ship(0.7)}</g>')
+    body.append(rose(rcx, rcy, 46))
+    # title cartouche with rolled ends
+    body.append(f'<path d="M58,50 h370 q14,0 14,14 v20 q0,14 -14,14 h-370 q-14,0 -14,-14 v-20 q0,-14 14,-14z" fill="#f6e7c1" fill-opacity="0.85" stroke="{INK}" stroke-width="1.4"/>'
+                f'<path d="M44,62 q-10,0 -10,10 q0,10 10,10" fill="#e3c98f" stroke="{INK}"/><path d="M442,62 q10,0 10,10 q0,10 -10,10" fill="#e3c98f" stroke="{INK}"/>'
+                f'<text x="243" y="76" text-anchor="middle" font-family="{SERIF}" font-size="21" font-weight="800" letter-spacing="4" fill="{INK}">TREASURE MAP</text>'
+                f'<text x="243" y="92" text-anchor="middle" font-family="{SERIF}" font-size="11.5" font-style="italic" fill="{INK_SOFT}">eleven projects buried along the trail · X marks the spot</text>')
+    # the inked frame with a chart's scale bar along the top and bottom
+    body.append(f'<rect x="{fx0}" y="{fy0}" width="{fx1 - fx0}" height="{fy1 - fy0}" fill="none" stroke="{INK}" stroke-width="2"/>'
+                f'<rect x="{fx0 - 8}" y="{fy0 - 8}" width="{fx1 - fx0 + 16}" height="{fy1 - fy0 + 16}" fill="none" stroke="{INK}" stroke-width="1"/>')
+    for k, sx in enumerate(range(fx0, fx1, 20)):
+        if k % 2 == 0:
+            for sy in (fy0 - 8, fy1):
+                body.append(f'<rect x="{sx}" y="{sy}" width="{min(20, fx1 - sx)}" height="8" fill="{INK}" fill-opacity="0.75"/>')
+    for k, sy in enumerate(range(fy0, fy1, 20)):
+        if k % 2 == 0:
+            for sx in (fx0 - 8, fx1):
+                body.append(f'<rect x="{sx}" y="{sy}" width="8" height="{min(20, fy1 - sy)}" fill="{INK}" fill-opacity="0.75"/>')
+    # stains, a fold and burnt edges
+    for cx, cy, r in [(820, 400, 40), (300, 120, 30)]:
+        body.append(f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="#7a5a30" opacity="0.07"/>'
+                    f'<circle cx="{cx}" cy="{cy}" r="{r}" fill="none" stroke="#6a4a22" stroke-opacity="0.2" stroke-width="1.5" stroke-dasharray="30 6"/>')
+    body.append(f'<line x1="{W/2}" y1="0" x2="{W/2 + 4}" y2="{H}" stroke="#2a1808" stroke-opacity="0.15" stroke-width="1.4"/>'
+                f'<line x1="{W/2 + 1.6}" y1="0" x2="{W/2 + 5.6}" y2="{H}" stroke="#fff8e8" stroke-opacity="0.3"/>')
+    body.append(f'<rect width="{W}" height="{H}" fill="url(#burnt)"/></g>')
+    save("treasure.svg", svg(W, H, "Treasure map: a red X for each of my 11 projects along a dotted trail that ends at a treasure chest", "".join(body)))
 
 
 def island_card(i, isl):
