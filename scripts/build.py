@@ -200,35 +200,63 @@ SWORDS = {
 
 
 def blade(x, y, name):
-    """A katana lying flat, hilt on the left. Blade drawn with a slight upward curve."""
+    """A katana lying edge-down, hilt on the left. The whole sword follows one gentle curve (sori),
+    the blade keeps an even width and ends in an angled tip (kissaki) with its ridge line."""
     wrap, diamond, spine, edge, wave = SWORDS[name]
     gold, dark = "#c9a227", "#2a1a0a"
-    hx, hl = x, 66                       # hilt
-    gx = hx + hl                         # guard
-    bx, bl = gx + 12, 160                # blade
-    out = [f'<rect x="{hx}" y="{y-6}" width="{hl}" height="12" rx="3" fill="{wrap}" stroke="{dark}" stroke-width="0.8"/>']
+    L, curv = 236, 11                    # overall length and how far the tip rises
+    hl, gl = 70, 10                      # hilt length, guard + collar length
+    bx0 = x + hl + gl                    # where the blade starts
+    tip = x + L
+
+    def c(px):                           # the curve every part follows
+        t = (px - x) / L
+        return y - curv * t * t
+
+    def poly(top, bottom):
+        return "M" + " L".join(f"{px:.1f},{py:.1f}" for px, py in top + bottom[::-1]) + "Z"
+
+    out = []
+    # hilt: a long wrapped grip with a pommel cap
+    xs = [x + k * hl / 12 for k in range(13)]
+    out.append(f'<path d="{poly([(px, c(px) - 6.5) for px in xs], [(px, c(px) + 6.5) for px in xs])}" fill="{wrap}" stroke="{dark}" stroke-width="0.8"/>')
     if diamond:
-        out += [f'<path d="M{hx+8+k*9},{y} l4,-3.2 l4,3.2 l-4,3.2z" fill="{diamond}"/>' for k in range(6)]
-    else:  # plain lacquered hilt with gold bands and a little flower crest
-        out += [f'<rect x="{hx+14}" y="{y-5}" width="4" height="10" fill="{gold}"/>', f'<rect x="{hx+hl-14}" y="{y-5}" width="4" height="10" fill="{gold}"/>',
-                f'<circle cx="{hx+hl/2}" cy="{y}" r="2.2" fill="#f2d14b"/>']
-    out += [f'<rect x="{hx-5}" y="{y-5.5}" width="6" height="11" rx="2" fill="{gold}" stroke="{dark}" stroke-width="0.6"/>',
-            f'<ellipse cx="{gx+3}" cy="{y}" rx="4" ry="12" fill="{gold}" stroke="{dark}" stroke-width="0.8"/>',
-            f'<rect x="{gx+7}" y="{y-4.5}" width="6" height="9" fill="{gold}" stroke="{dark}" stroke-width="0.6"/>']
-    # blade: spine on top, edge below, rising slightly towards the tip
-    tip_x, tip_y = bx + bl, y - 9
-    out.append(f'<path d="M{bx},{y-6} Q{bx + bl*0.6},{y-7} {tip_x},{tip_y} Q{bx + bl*0.62},{y+3} {bx},{y+6}Z" fill="{edge}" stroke="#59616b" stroke-width="0.7"/>')
-    out.append(f'<path d="M{bx},{y-6} Q{bx + bl*0.6},{y-7} {tip_x},{tip_y} Q{bx + bl*0.6},{y-3.5} {bx},{y-0.5}Z" fill="{spine}"/>')
-    if wave:
+        for k in range(7):
+            px = x + 7 + k * 9
+            out.append(f'<path d="M{px},{c(px+4):.1f} l4,-3.6 l4,3.6 l-4,3.6z" fill="{diamond}"/>')
+    else:
+        for px in (x + 14, x + hl - 16):
+            out.append(f'<path d="{poly([(px, c(px) - 6.5), (px + 5, c(px + 5) - 6.5)], [(px, c(px) + 6.5), (px + 5, c(px + 5) + 6.5)])}" fill="{gold}"/>')
+        out.append(f'<circle cx="{x + hl/2}" cy="{c(x + hl/2):.1f}" r="2.3" fill="#f2d14b"/>')
+    out.append(f'<rect x="{x - 6}" y="{c(x) - 7:.1f}" width="7" height="14" rx="2.5" fill="{gold}" stroke="{dark}" stroke-width="0.6"/>')
+    # guard (tsuba) and collar (habaki)
+    gx = x + hl
+    out.append(f'<ellipse cx="{gx + 3}" cy="{c(gx + 3):.1f}" rx="4" ry="14" fill="{gold}" stroke="{dark}" stroke-width="0.9"/>'
+               f'<rect x="{gx + 7}" y="{c(gx + 7) - 5.5:.1f}" width="{gl - 3}" height="11" fill="{gold}" stroke="{dark}" stroke-width="0.6"/>')
+    # blade
+    kis = tip - 20                       # where the tip section starts
+    xs = [bx0 + k * (kis - bx0) / 30 for k in range(31)]
+    half = lambda px: 5.2 - 0.9 * (px - bx0) / (kis - bx0)
+    spine_pts = [(px, c(px) - half(px)) for px in xs] + [(tip, c(tip) - half(kis) - 1.5)]
+    edge_pts = [(px, c(px) + half(px)) for px in xs]
+    # the edge sweeps up to the point in a convex curve
+    for k in range(1, 9):
+        t = k / 8
+        px = kis + (tip - kis) * t
+        py = c(kis) + half(kis) - (half(kis) * 2 + 1.5) * (t ** 1.4) - (c(kis) - c(px))
+        edge_pts.append((px, py))
+    out.append(f'<path d="{poly(spine_pts, edge_pts[:-1])}" fill="{edge}" stroke="#59616b" stroke-width="0.7" stroke-linejoin="round"/>')
+    # the dark back of the blade above the ridge line (shinogi)
+    ridge = [(px, c(px) - half(px) * 0.15) for px in xs]
+    out.append(f'<path d="{poly(spine_pts[:-1], ridge)}" fill="{spine}"/>')
+    # the dark back carries on into the tip as a narrowing wedge
+    out.append(f'<path d="M{kis:.1f},{c(kis) - half(kis):.1f} L{tip:.1f},{c(tip) - half(kis) - 1.5:.1f} L{kis:.1f},{c(kis) - half(kis) * 0.15:.1f}Z" fill="{spine}"/>')
+    out.append(f'<line x1="{kis:.1f}" y1="{c(kis) - half(kis):.1f}" x2="{kis + 2:.1f}" y2="{c(kis) + half(kis):.1f}" stroke="#59616b" stroke-width="0.8"/>')
+    if wave:  # the temper pattern (hamon) running along the edge side
         c1, c2 = wave
-        pts = []
-        for k in range(17):
-            t = k / 16
-            px = bx + 4 + t * (bl - 14)
-            py = y + 2.6 - t * 7.5 + (1.6 if k % 2 else -0.8)
-            pts.append(f"{px:.1f},{py:.1f}")
-        out.append(f'<polyline points="{" ".join(pts)}" fill="none" stroke="{c1}" stroke-width="3.4" stroke-linejoin="round"/>')
-        out.append(f'<polyline points="{" ".join(pts)}" fill="none" stroke="{c2}" stroke-width="1.3" stroke-linejoin="round"/>')
+        pts = [f"{px:.1f},{c(px) + half(px) * 0.45 + (1.3 if k % 2 else -1.1):.1f}" for k, px in enumerate(xs[1:-1])]
+        out.append(f'<polyline points="{" ".join(pts)}" fill="none" stroke="{c1}" stroke-width="3" stroke-linejoin="round"/>'
+                   f'<polyline points="{" ".join(pts)}" fill="none" stroke="{c2}" stroke-width="1.1" stroke-linejoin="round"/>')
     return "".join(out)
 
 
@@ -237,9 +265,9 @@ def arsenal():
     rows = []
     y = 104
     for name, col, items in BLADES:
-        rows.append(blade(44, y - 12, name))
-        rows.append(f'<text x="44" y="{y+14}" font-family="{SERIF}" font-size="13" font-weight="800" letter-spacing="3" fill="{col}">{name}</text>')
-        x = 300
+        rows.append(blade(46, y - 6, name))
+        rows.append(f'<text x="44" y="{y+22}" font-family="{SERIF}" font-size="13" font-weight="800" letter-spacing="3" fill="{col}">{name}</text>')
+        x = 310
         for it in items:
             w = len(it) * 8.0 + 26
             rows.append(f'<rect x="{x:.0f}" y="{y-20}" width="{w:.0f}" height="28" rx="4" fill="#fff8e6" fill-opacity="0.55" stroke="{col}" stroke-opacity="0.7"/>'
