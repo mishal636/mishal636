@@ -142,6 +142,26 @@ def haki(cx, cy, rx, ry, seed=3):
     return "".join(out), "".join(bolts)
 
 
+def haki_front(cx, cy, seed=11):
+    """A few bolts drawn over the poster, bursting out of the photo as if from the person in it."""
+    rnd = random.Random(seed)
+    out = []
+    for k, (deg, ln, w0) in enumerate([(-140, 230, 9), (-35, 330, 11), (8, 300, 7), (175, 200, 8), (150, 170, 5)]):
+        a = math.radians(deg + rnd.uniform(-8, 8))
+        x0, y0 = cx + 40 * math.cos(a), cy + 30 * math.sin(a)
+        d = " ".join(bolt(x0, y0, a, ln, w0, rnd, depth=1))
+        art = (f'<path d="{d}" fill="#ff1f3d" stroke="#ff1f3d" stroke-width="6" stroke-linejoin="round" filter="url(#glow)" opacity="0.9"/>'
+               f'<path d="{d}" fill="#ff3a4c" stroke="#ff3a4c" stroke-width="2.2" stroke-linejoin="round"/>'
+               f'<path d="{d}" fill="#070103"/>')
+        burst = [0.05, 0.38, 0.7][k % 3] + 0.01
+        out.append(f'<g opacity="0"><animate attributeName="opacity" values="0;1;0.2;1;0.6;0;0" '
+                   f'keyTimes="0;{burst:.3f};{burst + 0.02:.3f};{burst + 0.04:.3f};{burst + 0.1:.3f};{burst + 0.17:.3f};1" dur="3.6s" repeatCount="indefinite"/>{art}</g>')
+    # a red flare over the photo when they strike
+    out.append(f'<ellipse cx="{cx}" cy="{cy}" rx="120" ry="80" fill="#ff1f3d" opacity="0" filter="url(#glow)">'
+               f'<animate attributeName="opacity" values="0;0.25;0;0;0.25;0;0;0.25;0;0" keyTimes="0;0.06;0.14;0.39;0.4;0.48;0.71;0.72;0.8;1" dur="3.6s" repeatCount="indefinite"/></ellipse>')
+    return "".join(out)
+
+
 SEA = "#1d4a78"
 SEA_LIGHT = "#5f93c0"
 FOAM = "#fbf6ea"
@@ -282,7 +302,7 @@ def wanted(total):
     glow, bolts = haki(px + pw / 2, py + ph / 2, pw / 2, ph / 2)
     body = [f'<clipPath id="frame"><rect width="{W}" height="{H}" rx="14"/></clipPath><g clip-path="url(#frame)">{ukiyoe(W, H)}{glow}{far}{bolts}{shadow}</g>',
             f'<rect x="1" y="1" width="{W - 2}" height="{H - 2}" rx="14" fill="none" stroke="#1a1410" stroke-width="3"/>',
-            *poster]
+            *poster, haki_front(255, 222)]
     save("wanted.svg", svg(W, H, f"Wanted poster: Mishal, bounty {bounty}. Cybersecurity student at the University of Wollongong in Dubai.", "".join(body)))
 
 
