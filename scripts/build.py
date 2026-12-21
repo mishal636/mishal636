@@ -193,7 +193,7 @@ def crew():
 
 # Three katana, coloured like the reference set: (hilt wrap, wrap diamonds, blade spine, blade edge, wave pattern)
 SWORDS = {
-    "SECURITY": ("#5b2a9e", None, "#1d1630", "#d9dde2", ("#7b3fc4", "#2fa6b8")),
+    "SECURITY": ("#5b2a9e", None, "#141018", "#8e44d8", "flame"),
     "NETWORKS": ("#f4f1ea", "#1a1a1a", "#141414", "#f7f7f7", None),
     "CODE": ("#a3231b", "#1a1a1a", "#1b1b1b", "#e8e8f0", ("#5a3fd0", "#8e7cf0")),
 }
@@ -252,7 +252,17 @@ def blade(x, y, name):
     # the dark back carries on into the tip as a narrowing wedge
     out.append(f'<path d="M{kis:.1f},{c(kis) - half(kis):.1f} L{tip:.1f},{c(tip) - half(kis) - 1.5:.1f} L{kis:.1f},{c(kis) - half(kis) * 0.15:.1f}Z" fill="{spine}"/>')
     out.append(f'<line x1="{kis:.1f}" y1="{c(kis) - half(kis):.1f}" x2="{kis + 2:.1f}" y2="{c(kis) + half(kis):.1f}" stroke="#59616b" stroke-width="0.8"/>')
-    if wave:  # the temper pattern (hamon) running along the edge side
+    if wave == "flame":  # a teal flame band between the black back and the purple edge
+        top = [(px, c(px) - half(px) * 0.15) for px in xs[:-2]]
+        bot = []
+        for k, px in enumerate(xs[:-2]):
+            lick = 0.75 if k % 3 == 0 else (0.35 if k % 3 == 1 else 0.55)
+            bot.append((px, c(px) + half(px) * lick))
+        out.append(f'<path d="{poly(top, bot)}" fill="#26a7b8"/>')
+        inner = [(px, c(px) + half(px) * (0.05 if k % 3 == 1 else 0.3)) for k, px in enumerate(xs[:-2])]
+        out.append(f'<path d="{poly(top, inner)}" fill="#3ccad6" opacity="0.7"/>')
+        out.append(f'<path d="{poly(spine_pts[:-1], ridge)}" fill="{spine}"/>')
+    elif wave:  # the temper pattern (hamon) running along the edge side
         c1, c2 = wave
         pts = [f"{px:.1f},{c(px) + half(px) * 0.45 + (1.3 if k % 2 else -1.1):.1f}" for k, px in enumerate(xs[1:-1])]
         out.append(f'<polyline points="{" ".join(pts)}" fill="none" stroke="{c1}" stroke-width="3" stroke-linejoin="round"/>'
