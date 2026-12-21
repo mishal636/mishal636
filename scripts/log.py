@@ -10,6 +10,7 @@ import json
 import math
 import os
 import random
+import re
 import sys
 import urllib.request
 
@@ -65,42 +66,47 @@ def haki(cx, cy, rx, ry, seed=3):
            f'<ellipse cx="{cx}" cy="{cy}" rx="{rx * 1.75:.0f}" ry="{ry * 1.3:.0f}" fill="url(#aura)">'
            f'<animate attributeName="opacity" values="0.85;1;0.8;1;0.85" dur="3.2s" repeatCount="indefinite"/></ellipse>']
     bolts = []
-    for k in range(22):
-        a = k / 22 * 2 * math.pi + rnd.uniform(-0.15, 0.15)
-        # start on the poster's edge, run outwards in jagged steps, sometimes forking
+    for k in range(30):
+        a = k / 30 * 2 * math.pi + rnd.uniform(-0.12, 0.12)
+        # start on the poster's edge and run out across the whole scene in jagged steps;
+        # a few are heavy, most are medium or fine
         x, y = cx + rx * 0.9 * math.cos(a), cy + ry * 0.9 * math.sin(a)
         pts = [(x, y)]
-        ln = rnd.uniform(60, 120) if math.cos(a) > 0.3 else rnd.uniform(90, 170)
-        steps = 7
+        ln = rnd.uniform(140, 260) if math.cos(a) < -0.3 else rnd.uniform(180, 720) if math.cos(a) > 0.3 else rnd.uniform(120, 320)
+        wf = rnd.choices([0.6, 1, 1.8, 3], weights=[3, 4, 3, 2])[0]
+        steps = max(6, int(ln / 26))
         for _ in range(steps):
-            a2 = a + rnd.uniform(-0.6, 0.6)
+            a2 = a + rnd.uniform(-0.65, 0.65)
             x += ln / steps * math.cos(a2)
             y += ln / steps * math.sin(a2)
             pts.append((x, y))
         d = "M" + " L".join(f"{px:.1f},{py:.1f}" for px, py in pts)
-        fork = ""
-        if rnd.random() < 0.6:
-            i = rnd.randint(2, 4)
+        # forks branch off along the way, thinner than their bolt
+        forks = ""
+        for _ in range(rnd.randint(1, 1 + steps // 6)):
+            i = rnd.randint(2, len(pts) - 2)
             fx, fy = pts[i]
-            fa = a + rnd.choice([-1, 1]) * rnd.uniform(0.5, 0.9)
+            fa = a + rnd.choice([-1, 1]) * rnd.uniform(0.5, 1.0)
             fpts = [(fx, fy)]
-            for _ in range(3):
-                fx += 14 * math.cos(fa + rnd.uniform(-0.5, 0.5))
-                fy += 14 * math.sin(fa + rnd.uniform(-0.5, 0.5))
+            for _ in range(rnd.randint(3, 6)):
+                fx += 18 * math.cos(fa + rnd.uniform(-0.5, 0.5))
+                fy += 18 * math.sin(fa + rnd.uniform(-0.5, 0.5))
                 fpts.append((fx, fy))
-            fork = " M" + " L".join(f"{px:.1f},{py:.1f}" for px, py in fpts)
-        dur = rnd.uniform(1.6, 3.2)
+            forks += " M" + " L".join(f"{px:.1f},{py:.1f}" for px, py in fpts)
+        dur = rnd.uniform(1.6, 3.4)
         on = rnd.uniform(0.05, 0.6)
         flicker = (f'<animate attributeName="opacity" values="0;1;0.3;1;0;0" keyTimes="0;{on:.2f};{on+0.04:.2f};{on+0.08:.2f};{on+0.18:.2f};1" '
                    f'dur="{dur:.1f}s" repeatCount="indefinite"/>')
+        stroke = lambda col, w, extra="": f'fill="none" stroke="{col}" stroke-width="{w:.1f}" stroke-linejoin="round" stroke-linecap="round"{extra}'
         bolts.append(f'<g opacity="0">{flicker}'
-                     f'<path d="{d}{fork}" fill="none" stroke="#ff1f3d" stroke-width="7" stroke-linejoin="round" filter="url(#glow)" opacity="0.9"/>'
-                     f'<path d="{d}{fork}" fill="none" stroke="#ff4d5e" stroke-width="3.2" stroke-linejoin="round"/>'
-                     f'<path d="{d}{fork}" fill="none" stroke="#050102" stroke-width="2" stroke-linejoin="round"/></g>')
-    # a few bolts that always show faintly, so a still screenshot still reads as haki
-    out.append(f'<g opacity="0.5">{"".join(b.replace(chr(60) + "g opacity=" + chr(34) + "0" + chr(34) + ">", "<g>", 1) for b in bolts[::2])}</g>')
-    out.append("".join(bolts))
-    return "".join(out)
+                     f'<path d="{d}" {stroke("#ff1f3d", 7 * wf, chr(32) + "filter=" + chr(34) + "url(#glow)" + chr(34) + " opacity=" + chr(34) + "0.9" + chr(34))}/>'
+                     f'<path d="{d}" {stroke("#ff4d5e", 3.2 * wf)}/><path d="{d}" {stroke("#050102", 2 * wf)}/>'
+                     f'<path d="{forks}" {stroke("#ff4d5e", 2.2 * max(0.6, wf * 0.5))}/><path d="{forks}" {stroke("#050102", 1.3 * max(0.6, wf * 0.5))}/></g>')
+    # half the bolts also stay faintly lit (behind the log panel), so a still screenshot still reads as haki;
+    # returns (aura and faint bolts, flashing bolts) so the caller can layer the panel between them
+    still = "".join(re.sub(r"<animate [^>]*/>", "", b.replace('<g opacity="0">', "<g>", 1), count=1) for b in bolts[::2])
+    out.append(f'<g opacity="0.6">{still}</g>')
+    return "".join(out), "".join(bolts)
 
 
 SEA = "#1d4a78"
@@ -211,7 +217,7 @@ def wanted(total):
               f'<circle cx="{px + pw/2 + 6}" cy="{py + 12}" r="7" fill="{RED}"/><circle cx="{px + pw/2 + 4}" cy="{py + 10}" r="2.5" fill="#fff" opacity="0.6"/>']
     tx = 488
     # the log sits on a paper title block, like the cartouche on a woodblock print
-    panel = (f'<rect x="458" y="58" width="486" height="314" rx="4" fill="#1a1410" opacity="0.25" transform="translate(5 6)"/>'
+    panel = (f'<rect x="458" y="58" width="486" height="314" rx="4" fill="#1a1410" opacity="0.3" transform="translate(3 4)" filter="url(#soft)"/>'
              f'<rect x="458" y="58" width="486" height="314" rx="4" fill="#f4ead2" stroke="#1a1410" stroke-width="2"/>'
              f'<rect x="466" y="66" width="470" height="298" rx="2" fill="none" stroke="#1a1410" stroke-opacity="0.55" stroke-width="1"/>'
              f'<rect x="458" y="58" width="486" height="314" rx="4" filter="url(#woodgrain)"/>'
@@ -234,10 +240,16 @@ def wanted(total):
     lines.append(f'<text x="{tx}" y="332" font-family="{SERIF}" font-size="14" fill="{INK}">'
                  f'Last seen in Dubai · graduating 2027 · {plural(total, "contribution")} this year</text>')
     lines.append(f'<text x="{tx}" y="354" font-family="{SERIF}" font-size="13.5" font-style="italic" fill="{RED}">The bounty rises with every contribution.</text>')
-    body = [f'<clipPath id="frame"><rect width="{W}" height="{H}" rx="14"/></clipPath><g clip-path="url(#frame)">{ukiyoe(W, H)}'
-            f'{haki(px + pw / 2, py + ph / 2, pw / 2, ph / 2)}</g>',
+    # depth: the log panel stands far back (smaller, soft close shadow, a little haze), the haki crackles
+    # in front of it, and the poster is nearest, casting a long blurred shadow
+    far = (f'<g transform="translate(701 215) scale(0.84) translate(-701 -215)">{"".join(lines)}'
+           f'<rect x="458" y="58" width="486" height="314" rx="4" fill="#e9d8c0" opacity="0.18"/></g>')
+    shadow = (f'<defs><filter id="soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="9"/></filter></defs>'
+              f'<rect x="{px + 18}" y="{py + 22}" width="{pw}" height="{ph}" fill="#120a06" opacity="0.55" filter="url(#soft)" transform="rotate(-2 {px + pw/2} {py + ph/2})"/>')
+    glow, bolts = haki(px + pw / 2, py + ph / 2, pw / 2, ph / 2)
+    body = [f'<clipPath id="frame"><rect width="{W}" height="{H}" rx="14"/></clipPath><g clip-path="url(#frame)">{ukiyoe(W, H)}{glow}{far}{bolts}{shadow}</g>',
             f'<rect x="1" y="1" width="{W - 2}" height="{H - 2}" rx="14" fill="none" stroke="#1a1410" stroke-width="3"/>',
-            *poster, *lines]
+            *poster]
     save("wanted.svg", svg(W, H, f"Wanted poster: Mishal, bounty {bounty}. Cybersecurity student at the University of Wollongong in Dubai.", "".join(body)))
 
 
