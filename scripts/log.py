@@ -249,13 +249,13 @@ def wanted(total):
     pinx, piny = px + pw / 2 + 6, py + 12
     flutter = ('<defs><filter id="flutter" x="-5%" y="-5%" width="110%" height="110%">'
                '<feTurbulence type="fractalNoise" baseFrequency="0.003 0.008" numOctaves="1" seed="2" result="wind">'
-               '<animate attributeName="baseFrequency" values="0.003 0.008;0.004 0.011;0.0025 0.009;0.003 0.008" dur="4.5s" repeatCount="indefinite"/></feTurbulence>'
+               '<animate attributeName="baseFrequency" values="0.003 0.008;0.004 0.011;0.0025 0.009;0.003 0.008" dur="1.6s" repeatCount="indefinite"/></feTurbulence>'
                '<feDisplacementMap in="SourceGraphic" in2="wind" scale="10" xChannelSelector="R" yChannelSelector="G">'
-               '<animate attributeName="scale" values="10;22;8;16;10" dur="3s" repeatCount="indefinite"/></feDisplacementMap></filter></defs>')
+               '<animate attributeName="scale" values="12;26;10;20;12" dur="1.1s" repeatCount="indefinite"/></feDisplacementMap></filter></defs>')
     poster = [flutter, f'<g transform="rotate(-2 {px + pw/2} {py + ph/2})"><g filter="url(#flutter)">'
-              f'<animateTransform attributeName="transform" type="rotate" values="0 {pinx} {piny};2.2 {pinx} {piny};-1.4 {pinx} {piny};1 {pinx} {piny};0 {pinx} {piny}" '
-              f'keyTimes="0;0.3;0.55;0.8;1" dur="4s" calcMode="spline" keySplines="0.45 0 0.55 1;0.45 0 0.55 1;0.45 0 0.55 1;0.45 0 0.55 1" repeatCount="indefinite"/>'
-              f'<animateTransform attributeName="transform" type="skewY" values="0;1.2;-0.8;0.6;0" dur="2.6s" additive="sum" repeatCount="indefinite"/>',
+              f'<animateTransform attributeName="transform" type="rotate" values="0 {pinx} {piny};2.8 {pinx} {piny};-1.8 {pinx} {piny};1.3 {pinx} {piny};0 {pinx} {piny}" '
+              f'keyTimes="0;0.3;0.55;0.8;1" dur="1.5s" calcMode="spline" keySplines="0.45 0 0.55 1;0.45 0 0.55 1;0.45 0 0.55 1;0.45 0 0.55 1" repeatCount="indefinite"/>'
+              f'<animateTransform attributeName="transform" type="skewY" values="0;1.6;-1.1;0.8;0" dur="0.9s" additive="sum" repeatCount="indefinite"/>',
               wanted_poster(px, py, pw, ph, uri, bounty),
               '</g></g>',
               f'<circle cx="{px + pw/2 + 6}" cy="{py + 12}" r="7" fill="{RED}"/><circle cx="{px + pw/2 + 4}" cy="{py + 10}" r="2.5" fill="#fff" opacity="0.6"/>']
