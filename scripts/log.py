@@ -64,7 +64,7 @@ def wanted(total):
         f'<path fill="{c}" d="M0,{y} q62,-{a} 125,0 t125,0 t125,0 t125,0 t125,0 t125,0 t125,0 t125,0 t125,0 V{H} H0Z">'
         f'<animateTransform attributeName="transform" type="translate" values="0 0;-125 0" dur="{d}s" repeatCount="indefinite"/></path>'
         for y, a, c, d in [(470, 14, "#0d3a5a", 7), (495, 12, "#0a2f4a", 5), (520, 10, "#072338", 4)])
-    px, py, pw, ph = 80, 28, 330, 500
+    px, py, pw, ph = 76, 30, 360, 480
     poster = [f'<g transform="rotate(-2 {px + pw/2} {py + ph/2})">',
               f'<rect x="{px+6}" y="{py+8}" width="{pw}" height="{ph}" fill="#000" opacity="0.35"/>',
               wanted_poster(px, py, pw, ph, uri, bounty),
@@ -96,41 +96,65 @@ def wanted(total):
 
 
 def wanted_poster(px, py, pw, ph, uri, bounty):
-    """A wanted poster laid out the way the anime lays them out: a huge WANTED, a wide photo,
-    DEAD OR ALIVE, the name, then the bounty with the berry sign and a trailing dash."""
-    m = 24                      # side margin
-    iw = pw - 2 * m             # inner width
-    cx = px + pw / 2
-    cond = 'font-family="Georgia,\'Times New Roman\',Times,serif" font-weight="900" fill="#3a2a1a" lengthAdjust="spacingAndGlyphs"'
+    """A wanted poster laid out like the ones in the anime: a heavy frame, a huge WANTED, a wide photo,
+    DEAD OR ALIVE between scroll flourishes, the name, the bounty with the berry sign, fine print and
+    the issuer at the foot."""
+    ink = "#4b3b2f"
+    font = 'font-family="Georgia,\'Times New Roman\',Times,serif" fill="#4b3b2f" lengthAdjust="spacingAndGlyphs"'
+    f = 12                                    # frame thickness
+    x0, y0, x1, y1 = px + f, py + f, px + pw - f, py + ph - f
+    iw = x1 - x0
+    m = iw * 0.08
+    at = lambda t: py + ph * t
     rnd = random.Random(11)
-    stains = "".join(
-        f'<ellipse cx="{px + rnd.uniform(0, pw):.0f}" cy="{py + rnd.uniform(0, ph):.0f}" rx="{rnd.uniform(20, 60):.0f}" ry="{rnd.uniform(14, 40):.0f}" '
-        f'fill="#8a5a2b" opacity="{rnd.uniform(0.04, 0.09):.2f}"/>' for _ in range(9))
-    photo_y, photo_h = py + 92, 210
-    fine = ["This pirate breaks into websites and networks to find the holes before",
-            "anyone else does, then builds the fixes that close them. Approach with",
-            "an internship offer. Reports of scam sites should be sent to Trust VerifEye."]
-    # berry sign: a B with two strokes through it
-    by = py + 434
-    berry = (f'<text x="{px + m}" y="{by}" font-size="40" {cond}>B</text>'
-             f'<rect x="{px + m + 8}" y="{by - 36}" width="3" height="42" fill="#3a2a1a"/>'
-             f'<rect x="{px + m + 16}" y="{by - 36}" width="3" height="42" fill="#3a2a1a"/>')
+    mottle = "".join(
+        f'<ellipse cx="{px + rnd.uniform(0, pw):.0f}" cy="{py + rnd.uniform(0, ph):.0f}" rx="{rnd.uniform(25, 70):.0f}" ry="{rnd.uniform(18, 50):.0f}" '
+        f'fill="#7a6a55" opacity="{rnd.uniform(0.04, 0.08):.2f}"/>' for _ in range(14))
+    defs = ('<defs><filter id="pgrain" x="0" y="0" width="100%" height="100%">'
+            '<feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="3" seed="4" result="n"/>'
+            '<feColorMatrix in="n" type="matrix" values="0 0 0 0 0.3  0 0 0 0 0.25  0 0 0 0 0.18  0 0 0 0.5 -0.15"/>'
+            '<feComposite in2="SourceGraphic" operator="in"/></filter>'
+            f'<clipPath id="pin"><rect x="{x0}" y="{y0}" width="{iw}" height="{y1 - y0}"/></clipPath></defs>')
+    photo_x, photo_w = x0 + m * 0.6, iw - m * 1.2
+    photo_y, photo_h = at(0.205), ph * 0.385
+
+    def scroll(x, top, bottom, side):
+        """A tall curly bracket flourish; side is -1 for the left one, 1 for the right."""
+        mid = (top + bottom) / 2
+        d = side * 7
+        return (f'<path d="M{x + d},{top} q{-d},0 {-d},10 V{mid - 10} q0,8 {-d},10 q{d},2 {d},10 V{bottom - 10} q0,10 {d},10" '
+                f'fill="none" stroke="{ink}" stroke-width="2"/>'
+                f'<circle cx="{x + d}" cy="{top}" r="2.4" fill="{ink}"/><circle cx="{x + d}" cy="{bottom}" r="2.4" fill="{ink}"/>')
+
+    by = at(0.835)
+    bx = x0 + m * 1.1
+    berry = (f'<text x="{bx}" y="{by}" font-size="24" {font} font-weight="700">B</text>'
+             f'<rect x="{bx + 5.2}" y="{by - 22}" width="1.8" height="26" fill="{ink}"/>'
+             f'<rect x="{bx + 9.6}" y="{by - 22}" width="1.8" height="26" fill="{ink}"/>')
+    fine = ["THIS PIRATE BREAKS INTO WEBSITES AND NETWORKS TO FIND THE HOLES",
+            "BEFORE ANYONE ELSE DOES, THEN BUILDS THE FIXES THAT CLOSE THEM.",
+            "APPROACH WITH AN INTERNSHIP OFFER. REPORT SCAM SITES TO",
+            "TRUST VERIFEYE. LAST SEEN IN DUBAI."]
     return "".join([
-        paper(px, py, pw, ph, "w", seed=5, rx=2, border=False),
-        f'<g clip-path="url(#pclip)">{stains}</g><clipPath id="pclip"><rect x="{px}" y="{py}" width="{pw}" height="{ph}"/></clipPath>',
-        f'<text x="{px + m - 2}" y="{py + 80}" textLength="{iw + 4}" font-size="78" {cond}>WANTED</text>',
-        f'<rect x="{px + m}" y="{photo_y}" width="{iw}" height="{photo_h}" fill="#2a1d10"/>',
-        f'<clipPath id="ph"><rect x="{px + m + 3}" y="{photo_y + 3}" width="{iw - 6}" height="{photo_h - 6}"/></clipPath>',
-        f'<image href="{uri}" xlink:href="{uri}" x="{px + m + 3}" y="{photo_y + 3}" width="{iw - 6}" height="{photo_h - 6}" '
+        defs,
+        f'<rect x="{px}" y="{py}" width="{pw}" height="{ph}" fill="#4e3d30"/>',
+        f'<rect x="{x0}" y="{y0}" width="{iw}" height="{y1 - y0}" fill="#e6dccb"/>',
+        f'<g clip-path="url(#pin)">{mottle}<rect x="{x0}" y="{y0}" width="{iw}" height="{y1 - y0}" fill="#000" filter="url(#pgrain)"/></g>',
+        f'<rect x="{x0 + 3}" y="{y0 + 3}" width="{iw - 6}" height="{y1 - y0 - 6}" fill="none" stroke="{ink}" stroke-width="1.2"/>',
+        f'<text x="{x0 + m * 0.5}" y="{at(0.18)}" textLength="{iw - m}" font-size="74" font-weight="700" {font}>WANTED</text>',
+        f'<rect x="{photo_x - 2}" y="{photo_y - 2}" width="{photo_w + 4}" height="{photo_h + 4}" fill="{ink}"/>',
+        f'<clipPath id="ph"><rect x="{photo_x}" y="{photo_y}" width="{photo_w}" height="{photo_h}"/></clipPath>',
+        f'<image href="{uri}" xlink:href="{uri}" x="{photo_x}" y="{photo_y}" width="{photo_w}" height="{photo_h}" '
         f'preserveAspectRatio="xMidYMid slice" clip-path="url(#ph)"/>',
-        f'<rect x="{px + m + 3}" y="{photo_y + 3}" width="{iw - 6}" height="{photo_h - 6}" fill="#b98a4a" opacity="0.14"/>',
-        f'<text x="{px + m + 18}" y="{photo_y + photo_h + 34}" textLength="{iw - 36}" font-size="28" {cond}>DEAD OR ALIVE</text>',
-        f'<text x="{px + m}" y="{photo_y + photo_h + 82}" textLength="{iw}" font-size="48" {cond}>MISHAL</text>',
+        scroll(x0 + m * 0.35, at(0.645), at(0.85), -1),
+        scroll(x1 - m * 0.35, at(0.645), at(0.85), 1),
+        f'<text x="{x0 + m * 1.1}" y="{at(0.685)}" textLength="{iw - m * 2.2}" font-size="25" letter-spacing="4" {font}>DEAD OR ALIVE</text>',
+        f'<text x="{x0 + m * 1.1}" y="{at(0.775)}" textLength="{iw - m * 2.2}" font-size="38" font-weight="700" {font}>MISHAL·MOHAMMED</text>',
         berry,
-        f'<text x="{px + m + 34}" y="{by}" textLength="{iw - 34}" font-size="36" {cond}>{bounty}-</text>',
-        *[f'<text x="{px + m}" y="{py + ph - 36 + k*8}" font-family="Georgia,serif" font-size="6" fill="#5a4630">{e(t)}</text>' for k, t in enumerate(fine)],
-        f'<text x="{px + pw - m}" y="{py + ph - 14}" text-anchor="end" font-family="Georgia,serif" font-size="14" font-weight="900" '
-        f'letter-spacing="1" fill="#3a2a1a">BLUE TEAM</text>',
+        f'<text x="{bx + 22}" y="{by}" textLength="{iw - m * 2.2 - 22}" font-size="23" letter-spacing="2" {font}>{bounty}—</text>',
+        *[f'<text x="{x0 + m * 0.6}" y="{at(0.872) + k * 7:.1f}" textLength="{iw * 0.52:.0f}" font-size="5.4" {font}>{e(t)}</text>'
+          for k, t in enumerate(fine)],
+        f'<text x="{x1 - m * 0.6}" y="{at(0.935)}" text-anchor="end" font-size="25" font-weight="700" {font}>MARINE</text>',
     ])
 
 
