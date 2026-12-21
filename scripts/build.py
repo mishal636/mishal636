@@ -70,16 +70,27 @@ NOTES = {
     "rpd-portal": "roster, armory, audit log", "rameirah-approvals": "review queue and PINs",
     "mishal-portfolio-cybersec": "mishal.work",
 }
-SPOTS = [(round(118 + i * 76.5), 232 if i % 2 == 0 else 345) for i in range(11)]
+# Hand-placed X marks, scattered across the archipelago in trail order, and the chest's own isle.
+SPOTS = [(120, 230), (200, 385), (370, 185), (390, 415), (505, 375), (615, 195),
+         (690, 330), (815, 245), (745, 445), (865, 425), (935, 300)]
+CHEST = (945, 474)
+# The islands: centre, radii, outline seed, points, roughness and tilt in degrees.
+ISLES = [(160, 300, 118, 145, "west", 30, 0.16, 8), (400, 192, 112, 58, "north", 22, 0.2, -12),
+         (440, 400, 125, 66, "south", 24, 0.18, 9), (652, 262, 86, 112, "mid", 24, 0.2, 18),
+         (822, 268, 66, 78, "ne", 20, 0.22, -25), (800, 434, 108, 50, "se", 22, 0.2, -6),
+         (935, 300, 26, 22, "isle", 14, 0.2, 0), (945, 482, 32, 14, "chest", 16, 0.18, 0),
+         (752, 86, 28, 13, "skull", 16, 0.2, 0), (66, 470, 22, 10, "w", 14, 0.2, 0)]
 
 
-def noisy_blob(cx, cy, rx, ry, seed, n=48, rough=0.12):
+def noisy_blob(cx, cy, rx, ry, seed, n=48, rough=0.12, rot=0):
     rnd = random.Random(seed)
+    c, sn = math.cos(math.radians(rot)), math.sin(math.radians(rot))
     pts = []
     for k in range(n):
         a = k / n * 2 * math.pi
         f = 1 + rnd.uniform(-rough, rough)
-        pts.append((cx + rx * f * math.cos(a), cy + ry * f * math.sin(a)))
+        dx, dy = rx * f * math.cos(a), ry * f * math.sin(a)
+        pts.append((cx + dx * c - dy * sn, cy + dx * sn + dy * c))
     # smooth the outline: curve through the midpoints, using each point as the control
     mids = [((pts[k][0] + pts[(k + 1) % n][0]) / 2, (pts[k][1] + pts[(k + 1) % n][1]) / 2) for k in range(n)]
     d = f"M{mids[-1][0]:.1f},{mids[-1][1]:.1f}"
@@ -193,52 +204,71 @@ def treasure_map():
     for k in range(16):
         a = k * math.pi / 8
         body.append(f'<line x1="{rcx}" y1="{rcy}" x2="{rcx + 1400*math.sin(a):.0f}" y2="{rcy - 1400*math.cos(a):.0f}" stroke="{RED if k % 4 == 0 else INK}" stroke-opacity="0.1" stroke-width="0.8"/>')
-    # land: water lines round the coast, then the land itself with hatching
-    land = noisy_blob(497, 290, 440, 160, "main", 26, 0.1)
-    isles = [noisy_blob(945, 470, 30, 14, "chest", 20, 0.18), noisy_blob(560, 78, 26, 12, "skull", 18, 0.2), noisy_blob(70, 470, 22, 10, "w", 16, 0.2)]
-    for d in [land, *isles]:
+    # the archipelago: islands of different shapes and sizes, each with water lines round its coast
+    lands = [noisy_blob(cx, cy, rx, ry, seed, n, rough, rot) for cx, cy, rx, ry, seed, n, rough, rot in ISLES]
+    for d in lands:
         for wdt, op in [(22, 0.07), (14, 0.1), (7, 0.16)]:
             body.append(f'<path d="{d}" fill="none" stroke="#2f5d6a" stroke-opacity="{op}" stroke-width="{wdt}" stroke-linejoin="round"/>')
-    body.append(f'<clipPath id="landclip"><path d="{land}"/></clipPath>')
-    for d in [land, *isles]:
-        body.append(f'<path d="{d}" fill="url(#landg)" stroke="{INK}" stroke-width="1.8" stroke-linejoin="round"/>')
-    body.append(f'<g clip-path="url(#landclip)"><path d="{land}" fill="url(#hatch)" opacity="0.08"/></g>')
-    # a river from the hills to the southern coast
-    body.append(f'<path d="M520,290 q-20,30 5,55 q25,25 -10,52 q-18,20 -2,50" fill="none" stroke="#4f8a9a" stroke-width="2.2" stroke-opacity="0.75"/>')
-    # mountain ranges and forests between the two rows of marks
-    for x in [150, 172, 194, 420, 440, 462, 484, 690, 712, 734]:
-        body.append(mountain(x + rnd.uniform(-4, 4), 302 + rnd.uniform(-6, 6), rnd.uniform(9, 13)))
-    for cxf in [255, 600, 820]:
-        for _ in range(6):
-            body.append(tree(cxf + rnd.uniform(-22, 22), 292 + rnd.uniform(-10, 14)))
-    # the trail: red dashes that walk slowly along, ending at the chest
-    pts = [(46, 300)] + SPOTS + [(945, 462)]
+    for k, d in enumerate(lands):
+        body.append(f'<path d="{d}" fill="url(#landg)" stroke="{INK}" stroke-width="1.8" stroke-linejoin="round"/>'
+                    f'<clipPath id="lc{k}"><path d="{d}"/></clipPath><g clip-path="url(#lc{k})"><path d="{d}" fill="url(#hatch)" opacity="0.08"/></g>')
+    # place each note's tag where it fits: above, below, left or right of its X
+    taken = [(40, 46, 460, 104), (844, 44, 960, 162), (CHEST[0] - 160, CHEST[1] - 16, CHEST[0] + 22, CHEST[1] + 12)] + [(x - 14, y - 14, x + 14, y + 14) for x, y in SPOTS]
+    tags = []
+
+    def free(r):
+        if r[0] < 42 or r[2] > 958 or r[1] < 42 or r[3] > 498:
+            return False
+        return all(r[2] < t[0] or r[0] > t[2] or r[3] < t[1] or r[1] > t[3] for t in taken)
+
+    for i, (x, y) in enumerate(SPOTS):
+        tw = 144
+        # the 9th tag goes to the left so the 10th has room above its X
+        for dx, dy in ([(-92, 0)] if i == 8 else []) + [(0, -50), (0, 50), (-92, 0), (92, 0), (-70, -46), (70, -46), (-70, 46), (70, 46)]:
+            r = (x + dx - tw / 2, y + dy - 22, x + dx + tw / 2, y + dy + 22)
+            if free(r):
+                break
+        taken.append(r)
+        tags.append(r)
+    # mountains and forests where nothing else sits
+    for k, (cx, cy, rx, ry, *_rest) in enumerate(ISLES):
+        for _ in range(int(rx * ry / 1400)):
+            for _try in range(12):
+                x, y = cx + rnd.uniform(-0.75, 0.75) * rx, cy + rnd.uniform(-0.6, 0.6) * ry
+                if ((x - cx) / rx) ** 2 + ((y - cy) / ry) ** 2 < 0.45 and free((x - 14, y - 20, x + 14, y + 6)):
+                    body.append(mountain(x, y, rnd.uniform(8, 12)) if rnd.random() < 0.5 else (tree(x - 5, y) + tree(x + 4, y + 3)))
+                    taken.append((x - 14, y - 20, x + 14, y + 6))
+                    break
+    # a river on the big western island
+    body.append(f'<path d="M178,268 q-18,26 4,48 q20,22 -8,44 q-14,14 -4,40" fill="none" stroke="#4f8a9a" stroke-width="2.2" stroke-opacity="0.75"/>')
+    # the trail winds from the landing to each X in turn, then on to the chest
+    pts = [(46, 320)] + SPOTS + [CHEST]
     segs = [f"M{pts[0][0]},{pts[0][1]}"]
-    for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
-        segs.append(f"Q{(x0 + x1)/2 + (y1 - y0) * 0.15:.0f},{(y0 + y1)/2 - (x1 - x0) * 0.15:.0f} {x1},{y1}")
+    for k, ((x0, y0), (x1, y1)) in enumerate(zip(pts, pts[1:])):
+        bend = 0.28 if k % 2 else -0.22
+        segs.append(f"Q{(x0 + x1)/2 + (y1 - y0) * bend:.0f},{(y0 + y1)/2 - (x1 - x0) * bend:.0f} {x1},{y1}")
     trail = " ".join(segs)
     body.append(f'<path d="{trail}" fill="none" stroke="{RED}" stroke-opacity="0.8" stroke-width="2.4" stroke-dasharray="3 7" stroke-linecap="round">'
                 f'<animate attributeName="stroke-dashoffset" values="0;-40" dur="3s" repeatCount="indefinite"/></path>')
-    # marks and notes on small paper tags
-    for i, ((x, y), isl) in enumerate(zip(SPOTS, ISLANDS)):
+    # marks and notes
+    for i, ((x, y), isl, r) in enumerate(zip(SPOTS, ISLANDS, tags)):
         repo, title, _, lang, files, private = isl
         body.append(x_mark(x, y))
-        ny = y - 62 if i % 2 == 0 else y + 22
+        tx, ty = (r[0] + r[2]) / 2, r[1]
         name = title if len(title) <= 18 else title[:17] + "…"
         meta = f"{files} file{'s' if files != 1 else ''}" + (" · private" if private else "")
-        tw = min(144, max(len(name) * 6.8 + 24, len(NOTES[repo]) * 5.4 + 14))
-        body.append(f'<rect x="{x - tw/2:.0f}" y="{ny}" width="{tw:.0f}" height="44" rx="3" fill="#f6e7c1" fill-opacity="0.82" stroke="{INK_SOFT}" stroke-opacity="0.6"/>'
-                    f'<text x="{x}" y="{ny + 15}" text-anchor="middle" font-family="{SERIF}" font-size="12.5" font-style="italic" font-weight="700" fill="{INK}">'
+        body.append(f'<rect x="{r[0]:.0f}" y="{r[1]:.0f}" width="{r[2] - r[0]:.0f}" height="44" rx="3" fill="#f6e7c1" fill-opacity="0.85" stroke="{INK_SOFT}" stroke-opacity="0.6"/>'
+                    f'<text x="{tx:.0f}" y="{ty + 15:.0f}" text-anchor="middle" font-family="{SERIF}" font-size="12.5" font-style="italic" font-weight="700" fill="{INK}">'
                     f'<tspan fill="{RED}">{i+1:02d}</tspan> {e(name)}</text>'
-                    f'<text x="{x}" y="{ny + 28}" text-anchor="middle" font-family="{SERIF}" font-size="10.5" font-style="italic" fill="{INK_SOFT}">{e(NOTES[repo])}</text>'
-                    f'<text x="{x}" y="{ny + 39}" text-anchor="middle" font-family="{SERIF}" font-size="9.5" fill="{INK_SOFT}" fill-opacity="0.9">{e(meta)}</text>')
+                    f'<text x="{tx:.0f}" y="{ty + 28:.0f}" text-anchor="middle" font-family="{SERIF}" font-size="10.5" font-style="italic" fill="{INK_SOFT}">{e(NOTES[repo])}</text>'
+                    f'<text x="{tx:.0f}" y="{ty + 39:.0f}" text-anchor="middle" font-family="{SERIF}" font-size="9.5" fill="{INK_SOFT}" fill-opacity="0.9">{e(meta)}</text>')
     # the treasure, a skull rock, a serpent and a ship
-    body.append(chest(945, 466))
-    body.append(f'<text x="935" y="433" text-anchor="end" font-family="{SERIF}" font-size="12" font-style="italic" font-weight="700" fill="{INK}">next stop: your team?</text>')
-    body.append(jolly_roger(560, 76, 0.32, INK))
-    body.append(f'<text x="560" y="64" text-anchor="middle" font-family="{SERIF}" font-size="9" font-style="italic" fill="{INK_SOFT}">skull rock</text>')
-    body.append(serpent(150, 478))
-    body.append(f'<g><animateMotion path="M640,96 q60,-12 120,0" dur="14s" repeatCount="indefinite" keyPoints="0;1;0" keyTimes="0;0.5;1" calcMode="linear"/>{ship(0.7)}</g>')
+    body.append(chest(*CHEST))
+    body.append(f'<text x="{CHEST[0] - 22}" y="{CHEST[1] + 4}" text-anchor="end" font-family="{SERIF}" font-size="12" font-style="italic" font-weight="700" fill="{INK}">next stop: your team?</text>')
+    body.append(jolly_roger(752, 80, 0.32, INK))
+    body.append(f'<text x="752" y="66" text-anchor="middle" font-family="{SERIF}" font-size="9" font-style="italic" fill="{INK_SOFT}">skull rock</text>')
+    body.append(serpent(470, 492))
+    body.append(f'<g><animateMotion path="M560,84 q60,-12 110,0" dur="14s" repeatCount="indefinite" keyPoints="0;1;0" keyTimes="0;0.5;1" calcMode="linear"/>{ship(0.7)}</g>')
     body.append(rose(rcx, rcy, 46))
     # title cartouche with rolled ends
     body.append(f'<path d="M58,50 h370 q14,0 14,14 v20 q0,14 -14,14 h-370 q-14,0 -14,-14 v-20 q0,-14 14,-14z" fill="#f6e7c1" fill-opacity="0.85" stroke="{INK}" stroke-width="1.4"/>'
