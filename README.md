@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <img src="assets/grandline.svg" width="100%" alt="The Grand Line: a sea chart with an island for each of my projects, sized by file count">
+  <img src="assets/treasure.svg" width="100%" alt="Treasure map: a red X for each of my 11 projects, joined by a dotted trail">
 </p>
 
 [![Trust VerifEye. Know before you type.](https://raw.githubusercontent.com/mishal636/Trust-VerifEye-Showcase/main/images/banner.jpg)](https://github.com/mishal636/Trust-VerifEye-Showcase)

@@ -66,7 +66,6 @@ def wanted(total):
         for y, a, c, d in [(470, 14, "#0d3a5a", 7), (495, 12, "#0a2f4a", 5), (520, 10, "#072338", 4)])
     px, py, pw, ph = 76, 30, 360, 480
     poster = [f'<g transform="rotate(-2 {px + pw/2} {py + ph/2})">',
-              f'<rect x="{px+6}" y="{py+8}" width="{pw}" height="{ph}" fill="#000" opacity="0.35"/>',
               wanted_poster(px, py, pw, ph, uri, bounty),
               '</g>',
               f'<circle cx="{px + pw/2 + 6}" cy="{py + 12}" r="7" fill="{RED}"/><circle cx="{px + pw/2 + 4}" cy="{py + 10}" r="2.5" fill="#fff" opacity="0.6"/>']
@@ -135,7 +134,10 @@ def wanted_poster(px, py, pw, ph, uri, bounty):
             "BEFORE ANYONE ELSE DOES, THEN BUILDS THE FIXES THAT CLOSE THEM.",
             "APPROACH WITH AN INTERNSHIP OFFER. REPORT SCAM SITES TO",
             "TRUST VERIFEYE. LAST SEEN IN DUBAI."]
+    torn = torn_outline(px, py, pw, ph)
     return "".join([
+        f'<path d="{torn}" transform="translate(6 8)" fill="#000" opacity="0.4"/>',
+        f'<clipPath id="torn"><path d="{torn}"/></clipPath><g clip-path="url(#torn)">',
         defs,
         f'<rect x="{px}" y="{py}" width="{pw}" height="{ph}" fill="#4e3d30"/>',
         f'<rect x="{x0}" y="{y0}" width="{iw}" height="{y1 - y0}" fill="#e6dccb"/>',
@@ -155,7 +157,70 @@ def wanted_poster(px, py, pw, ph, uri, bounty):
         *[f'<text x="{x0 + m * 0.6}" y="{at(0.872) + k * 7:.1f}" textLength="{iw * 0.52:.0f}" font-size="5.4" {font}>{e(t)}</text>'
           for k, t in enumerate(fine)],
         f'<text x="{x1 - m * 0.6}" y="{at(0.935)}" text-anchor="end" font-size="25" font-weight="700" {font}>MARINE</text>',
+        wear(px, py, pw, ph),
+        '</g>',
     ])
+
+
+def torn_outline(px, py, pw, ph):
+    """The poster's edge: ragged all round, a bite torn from the lower right, a nick at the top left."""
+    rnd = random.Random(21)
+    pts = []
+
+    def edge(x0, y0, x1, y1, n, amp):
+        for k in range(n):
+            t = k / n
+            x, y = x0 + (x1 - x0) * t, y0 + (y1 - y0) * t
+            j = rnd.uniform(-amp, amp)
+            pts.append((x + (j if x0 == x1 else 0), y + (j if y0 == y1 else 0)))
+
+    edge(px, py, px + pw, py, 40, 1.6)
+    edge(px + pw, py, px + pw, py + ph * 0.8, 40, 1.6)
+    # torn chunk at the lower right
+    pts += [(px + pw - 3, py + ph * 0.83), (px + pw - 14, py + ph * 0.86), (px + pw - 9, py + ph * 0.9),
+            (px + pw - 26, py + ph * 0.94), (px + pw - 22, py + ph * 0.97), (px + pw - 40, py + ph)]
+    edge(px + pw - 40, py + ph, px, py + ph, 40, 1.6)
+    edge(px, py + ph, px, py + 30, 40, 1.6)
+    pts += [(px + 6, py + 22), (px + 2, py + 14), (px + 12, py + 6), (px + 18, py + 1)]
+    return "M" + " L".join(f"{x:.1f},{y:.1f}" for x, y in pts) + "Z"
+
+
+def wear(px, py, pw, ph):
+    """Age on top of everything: fading, water stains, creases, scuffs and a darkened edge."""
+    rnd = random.Random(33)
+    out = ['<defs><filter id="fade" x="0" y="0" width="100%" height="100%">'
+           '<feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="4" seed="7" result="n"/>'
+           '<feColorMatrix in="n" type="matrix" values="0 0 0 0 0.92  0 0 0 0 0.87  0 0 0 0 0.76  0 0 0 2.6 -1.35"/>'
+           '<feComposite in2="SourceGraphic" operator="in"/></filter>'
+           '<filter id="scuff" x="0" y="0" width="100%" height="100%">'
+           '<feTurbulence type="fractalNoise" baseFrequency="0.6" numOctaves="2" seed="13" result="n"/>'
+           '<feColorMatrix in="n" type="matrix" values="0 0 0 0 0.95  0 0 0 0 0.92  0 0 0 0 0.84  0 0 0 3 -2.2"/>'
+           '<feComposite in2="SourceGraphic" operator="in"/></filter>'
+           '<radialGradient id="burn" cx="0.5" cy="0.5" r="0.72"><stop offset="0.55" stop-color="#3a2410" stop-opacity="0"/>'
+           '<stop offset="0.9" stop-color="#3a2410" stop-opacity="0.35"/><stop offset="1" stop-color="#2a1808" stop-opacity="0.7"/></radialGradient></defs>',
+           # faded patches and scuffs lift the ink and the photo in places
+           f'<rect x="{px}" y="{py}" width="{pw}" height="{ph}" fill="#000" filter="url(#fade)" opacity="0.55"/>',
+           f'<rect x="{px}" y="{py}" width="{pw}" height="{ph}" fill="#000" filter="url(#scuff)" opacity="0.8"/>',
+           f'<rect x="{px}" y="{py}" width="{pw}" height="{ph}" fill="#8a6a3a" opacity="0.12"/>']
+    # water stains: a soft blot with a darker tide line
+    for cx, cy, r in [(px + pw * 0.78, py + ph * 0.3, 34), (px + pw * 0.22, py + ph * 0.72, 26), (px + pw * 0.6, py + ph * 0.9, 20)]:
+        out.append(f'<circle cx="{cx:.0f}" cy="{cy:.0f}" r="{r}" fill="#7a5a30" opacity="0.08"/>'
+                   f'<circle cx="{cx:.0f}" cy="{cy:.0f}" r="{r}" fill="none" stroke="#6a4a22" stroke-width="1.6" opacity="0.22" '
+                   f'stroke-dasharray="{rnd.randint(20, 40)} {rnd.randint(3, 9)}"/>')
+    # fold creases: one down the middle, one across, each a light edge beside a dark one
+    mx, my = px + pw * 0.5 + 3, py + ph * 0.47
+    out.append(f'<path d="M{mx},{py} Q{mx - 2},{my} {mx + 1},{py + ph}" stroke="#2a1808" stroke-opacity="0.22" stroke-width="1.4" fill="none"/>'
+               f'<path d="M{mx + 1.6},{py} Q{mx - 0.4},{my} {mx + 2.6},{py + ph}" stroke="#fff8e8" stroke-opacity="0.35" stroke-width="1.2" fill="none"/>'
+               f'<path d="M{px},{my} Q{px + pw / 2},{my + 3} {px + pw},{my - 1}" stroke="#2a1808" stroke-opacity="0.2" stroke-width="1.4" fill="none"/>'
+               f'<path d="M{px},{my + 1.6} Q{px + pw / 2},{my + 4.6} {px + pw},{my + 0.6}" stroke="#fff8e8" stroke-opacity="0.3" stroke-width="1.2" fill="none"/>')
+    # a few scratches and old pin holes
+    for _ in range(6):
+        x, y = rnd.uniform(px + 20, px + pw - 20), rnd.uniform(py + 20, py + ph - 20)
+        out.append(f'<path d="M{x:.0f},{y:.0f} l{rnd.uniform(-30, 30):.0f},{rnd.uniform(-6, 6):.0f}" stroke="#fff8e8" stroke-opacity="0.35" stroke-width="0.8"/>')
+    for x, y in [(px + 18, py + ph - 20), (px + pw - 20, py + 22)]:
+        out.append(f'<circle cx="{x}" cy="{y}" r="2" fill="#1a1008" opacity="0.7"/><circle cx="{x}" cy="{y}" r="4.5" fill="#6a4a22" opacity="0.15"/>')
+    out.append(f'<rect x="{px}" y="{py}" width="{pw}" height="{ph}" fill="url(#burn)"/>')
+    return "".join(out)
 
 
 def ship_log(days):

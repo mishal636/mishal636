@@ -1,5 +1,5 @@
 """Draws the static pirate-themed profile art in assets/:
-the Grand Line map, the island (project) cards, the crew manifest (languages),
+the treasure map, the island (project) cards, the crew manifest (languages),
 the arsenal (tools) and the flag at the bottom.
 
 Edit the data below and run:  python3 scripts/build.py
@@ -51,20 +51,6 @@ def short_name(t, n=17):
     return t if len(t) <= n else t[:n - 1] + "…"
 
 
-def island_shape(cx, cy, r, seed):
-    rnd = random.Random(seed)
-    pts = []
-    for k in range(14):
-        a = k / 14 * 2 * math.pi
-        rr = r * rnd.uniform(0.8, 1.15)
-        pts.append((cx + rr * math.cos(a) * 1.35, cy + rr * math.sin(a) * 0.8))
-    d = "M" + " L".join(f"{x:.1f},{y:.1f}" for x, y in pts) + "Z"
-    sand = f'<path d="{d}" fill="#e9d29a" stroke="#c8a96a" stroke-width="1.5" stroke-linejoin="round"/>'
-    green = f'<path d="{d}" fill="#4f7a3a" transform="translate({cx} {cy}) scale(0.62) translate({-cx} {-cy})"/>'
-    shallow = f'<path d="{d}" fill="none" stroke="#7fd0e0" stroke-opacity="0.35" stroke-width="5" transform="translate({cx} {cy}) scale(1.25) translate({-cx} {-cy})"/>'
-    return shallow + sand + green
-
-
 def ship(scale=1):
     """An original little ship, bow pointing right, centred on 0,0."""
     return (f'<g transform="scale({scale})">'
@@ -75,61 +61,95 @@ def ship(scale=1):
             f'<path d="M0,-26 l10,3 l-10,3z" fill="{RED}"/></g>')
 
 
-def grand_line():
-    W, H = 1000, 470
-    body = ['<defs><linearGradient id="sea" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0f4c73"/>'
-            '<stop offset="1" stop-color="#082f4a"/></linearGradient></defs>',
-            f'<rect width="{W}" height="{H}" rx="14" fill="url(#sea)"/>']
-    # wave marks drifting slowly
-    rnd = random.Random(7)
-    waves = []
-    for _ in range(60):
-        x, y = rnd.uniform(0, W), rnd.uniform(60, H - 10)
-        waves.append(f'<path d="M{x:.0f},{y:.0f} q5,-4 10,0 q5,4 10,0" fill="none" stroke="#bfe6f2" stroke-opacity="{rnd.uniform(0.12, 0.3):.2f}" stroke-width="1.4"/>')
-    body.append(f'<g><animateTransform attributeName="transform" type="translate" values="0 0;14 0;0 0" dur="9s" repeatCount="indefinite"/>{"".join(waves)}</g>')
-    # the route: islands along a wave across the map
-    n = len(ISLANDS)
-    spots = []
-    for i in range(n):
-        x = 80 + i * (W - 160) / (n - 1)
-        y = 185 if i % 2 == 0 else 330
-        spots.append((x, y))
-    pts = [(20, 250)] + spots + [(W - 10, 260)]
-    route = "M" + " L".join(f"{x:.0f},{y:.0f}" for x, y in pts)
-    body.append(f'<path d="{route}" fill="none" stroke="#f6e7c1" stroke-opacity="0.55" stroke-width="2" stroke-dasharray="7 7" stroke-linejoin="round"/>')
-    for i, ((x, y), isl) in enumerate(zip(spots, ISLANDS)):
+# A hook for each project, written beside its X on the treasure map.
+NOTES = {
+    "trust-verifeye": "spots scams before you type", "setoolkit-phishing-mfa-sim": "phish, then beat the MFA",
+    "bioshield-network-architecture": "six VLANs and a firewall", "internship-portal": "students meet employers",
+    "password-hashing-demo": "what bcrypt really does", "password-entropy-checker": "how guessable is it?",
+    "Library-Management-System-Python-OOP-": "Python OOP, done right", "trust-verifeye-site": "no cookies, no trackers",
+    "rpd-portal": "roster, armory, audit log", "rameirah-approvals": "review queue and PINs",
+    "mishal-portfolio-cybersec": "mishal.work",
+}
+SPOTS = [(round(95 + i * 81), 232 if i % 2 == 0 else 345) for i in range(11)]
+
+
+def noisy_blob(cx, cy, rx, ry, seed, n=48, rough=0.12):
+    rnd = random.Random(seed)
+    pts = []
+    for k in range(n):
+        a = k / n * 2 * math.pi
+        f = 1 + rnd.uniform(-rough, rough)
+        pts.append((cx + rx * f * math.cos(a), cy + ry * f * math.sin(a)))
+    return "M" + " L".join(f"{x:.1f},{y:.1f}" for x, y in pts) + "Z"
+
+
+def x_mark(x, y, s=9):
+    return (f'<g><animateTransform attributeName="transform" type="translate" values="0 0;0 -1.5;0 0" dur="2.5s" repeatCount="indefinite"/>'
+            f'<path d="M{x-s},{y-s} L{x+s},{y+s} M{x+s},{y-s} L{x-s},{y+s}" stroke="{RED}" stroke-width="4" stroke-linecap="round"/></g>')
+
+
+def treasure_map():
+    W, H = 1000, 500
+    rnd = random.Random(5)
+    body = [paper(0, 0, W, H, "t", seed=8, rx=10, border=False)]
+    # land: one big continent plus a few isles, inked and shaded along the coast
+    land = noisy_blob(505, 292, 485, 172, "main", 40, 0.05)
+    isles = [noisy_blob(cx, cy, rx, ry, f"isle{k}", 24, 0.22) for k, (cx, cy, rx, ry) in enumerate([(48, 482, 30, 12), (968, 480, 22, 10)])]
+    for d in [land, *isles]:
+        body.append(f'<path d="{d}" fill="none" stroke="{INK_SOFT}" stroke-opacity="0.3" stroke-width="8"/>'
+                    f'<path d="{d}" fill="#d9bc82" fill-opacity="0.55" stroke="{INK}" stroke-width="1.6" stroke-linejoin="round"/>')
+    # sea marks, mountains and trees in ink
+    for _ in range(24):
+        x = rnd.uniform(30, W - 30)
+        y = rnd.uniform(92, 108) if rnd.random() < 0.5 else rnd.uniform(478, 492)
+        body.append(f'<path d="M{x:.0f},{y:.0f} q5,-4 10,0 q5,4 10,0" fill="none" stroke="{INK_SOFT}" stroke-opacity="0.5" stroke-width="1.2"/>')
+    for _ in range(40):
+        x, y = rnd.uniform(90, 920), rnd.uniform(272, 318)
+        if min(abs(x - sx) for sx, sy in SPOTS) < 26:
+            continue
+        if rnd.random() < 0.5:
+            body.append(f'<path d="M{x-9:.0f},{y:.0f} L{x:.0f},{y-13:.0f} L{x+9:.0f},{y:.0f}" fill="none" stroke="{INK}" stroke-opacity="0.6" stroke-width="1.3"/>'
+                        f'<path d="M{x-1:.0f},{y-11:.0f} L{x+3:.0f},{y-5:.0f}" stroke="{INK}" stroke-opacity="0.5"/>')
+        else:
+            body.append(f'<circle cx="{x:.0f}" cy="{y-8:.0f}" r="5" fill="none" stroke="#3f6b2a" stroke-opacity="0.7" stroke-width="1.3"/>'
+                        f'<line x1="{x:.0f}" y1="{y-3:.0f}" x2="{x:.0f}" y2="{y+2:.0f}" stroke="{INK}" stroke-opacity="0.6"/>')
+    # the trail: a dotted red line from the landing to the last X, uncovered once as the map loads
+    pts = [(40, 300)] + SPOTS
+    segs = [f"M{pts[0][0]},{pts[0][1]}"]
+    for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+        segs.append(f"Q{(x0 + x1)/2 + (y1 - y0) * 0.15:.0f},{(y0 + y1)/2 - (x1 - x0) * 0.15:.0f} {x1},{y1}")
+    trail = " ".join(segs)
+    body.append(f'<path d="{trail}" fill="none" stroke="{RED}" stroke-opacity="0.75" stroke-width="2.2" stroke-dasharray="2 6" stroke-linecap="round"/>')
+    # an X and a hand-written note for each project
+    for i, ((x, y), isl) in enumerate(zip(SPOTS, ISLANDS)):
         repo, title, _, lang, files, private = isl
-        r = 7 + 1.6 * math.sqrt(files)
-        body.append(island_shape(x, y, r, repo))
-        if private:
-            body.append(f'<line x1="{x+r*0.5:.0f}" y1="{y-r*0.2:.0f}" x2="{x+r*0.5:.0f}" y2="{y-r*0.2-20:.0f}" stroke="#2a1a0a" stroke-width="1.6"/>'
-                        f'<path d="M{x+r*0.5:.0f},{y-r*0.2-20:.0f} l13,4 l-13,4z" fill="{RED}"/>')
-        ty = y + r * 0.8 + 24
-        tw = len(short_name(title)) * 6.6 + 34
-        body.append(f'<rect x="{x - tw/2:.0f}" y="{ty-13:.0f}" width="{tw:.0f}" height="19" rx="3" fill="#f6e7c1" stroke="#8a6a40"/>'
-                    f'<text x="{x:.0f}" y="{ty+1:.0f}" text-anchor="middle" font-family="{SERIF}" font-size="11.5" font-weight="700" fill="{INK}">'
-                    f'<tspan fill="{RED}">{i+1:02d}</tspan> {e(short_name(title))}</text>')
-    # the ship sails the route
-    body.append(f'<g><animateMotion path="{route}" dur="60s" repeatCount="indefinite"/>'
-                f'<g><animateTransform attributeName="transform" type="rotate" values="-4;4;-4" dur="3s" repeatCount="indefinite"/>{ship(0.9)}</g></g>')
-    # compass rose
-    cx, cy = W - 70, 74
-    rose = [f'<circle cx="{cx}" cy="{cy}" r="40" fill="#f6e7c1" fill-opacity="0.08" stroke="#f6e7c1" stroke-opacity="0.5"/>']
+        body.append(x_mark(x, y))
+        ny = y - 52 if i % 2 == 0 else y + 30
+        meta = f"{files} file{'s' if files != 1 else ''}" + (" · private" if private else "")
+        body.append(f'<text x="{x}" y="{ny}" text-anchor="middle" font-family="{SERIF}" font-size="13" font-style="italic" font-weight="700" fill="{INK}">'
+                    f'<tspan fill="{RED}">{i+1:02d}</tspan> {e(title if len(title) <= 20 else title[:19] + "…")}</text>'
+                    f'<text x="{x}" y="{ny + 15}" text-anchor="middle" font-family="{SERIF}" font-size="11" font-style="italic" fill="{INK_SOFT}">{e(NOTES[repo])}</text>'
+                    f'<text x="{x}" y="{ny + 28}" text-anchor="middle" font-family="{SERIF}" font-size="10" fill="{INK_SOFT}" fill-opacity="0.85">{e(meta)}</text>')
+    # compass rose in ink
+    cx, cy = W - 72, 78
+    rose = [f'<circle cx="{cx}" cy="{cy}" r="38" fill="none" stroke="{INK}" stroke-opacity="0.6"/>'
+            f'<circle cx="{cx}" cy="{cy}" r="31" fill="none" stroke="{INK}" stroke-opacity="0.35" stroke-dasharray="2 3"/>']
     for k in range(8):
         a = k * math.pi / 4
-        ln = 36 if k % 2 == 0 else 22
+        ln = 34 if k % 2 == 0 else 20
         x2, y2 = cx + ln * math.sin(a), cy - ln * math.cos(a)
-        xl, yl = cx + 6 * math.sin(a + math.pi / 2), cy - 6 * math.cos(a + math.pi / 2)
-        xr, yr = cx + 6 * math.sin(a - math.pi / 2), cy - 6 * math.cos(a - math.pi / 2)
-        rose.append(f'<path d="M{xl:.1f},{yl:.1f} L{x2:.1f},{y2:.1f} L{xr:.1f},{yr:.1f}Z" fill="{RED if k == 0 else "#f6e7c1"}" fill-opacity="{1 if k == 0 else 0.75}"/>')
-    rose.append(f'<text x="{cx}" y="{cy-44}" text-anchor="middle" font-family="{SERIF}" font-size="12" font-weight="700" fill="#f6e7c1">N</text>')
-    body.append(f'<g>{"".join(rose)}</g>')
-    # title ribbon
-    body.append(f'<path d="M24,26 h500 l-14,20 l14,20 h-500z" fill="#f6e7c1" stroke="#8a6a40"/>'
-                f'<text x="44" y="52" font-family="{SERIF}" font-size="17" font-weight="800" letter-spacing="2" fill="{INK}">THE GRAND LINE <tspan fill="{RED}">·</tspan> 11 ISLANDS CHARTED</text>')
-    body.append(f'<text x="28" y="{H-18}" font-family="{SERIF}" font-size="12" font-style="italic" fill="#f6e7c1" fill-opacity="0.85">'
-                f'Each island is a project, sized by its file count. A red flag marks a private one.</text>')
-    save("grandline.svg", svg(W, H, "The Grand Line: a sea chart with an island for each of my 11 projects", "".join(body)))
+        xl, yl = cx + 5 * math.sin(a + math.pi / 2), cy - 5 * math.cos(a + math.pi / 2)
+        xr, yr = cx + 5 * math.sin(a - math.pi / 2), cy - 5 * math.cos(a - math.pi / 2)
+        rose.append(f'<path d="M{xl:.1f},{yl:.1f} L{x2:.1f},{y2:.1f} L{xr:.1f},{yr:.1f}Z" fill="{RED if k == 0 else INK}" fill-opacity="{0.9 if k == 0 else 0.55}"/>')
+    rose.append(f'<text x="{cx}" y="{cy-42}" text-anchor="middle" font-family="{SERIF}" font-size="12" font-weight="700" fill="{INK}">N</text>')
+    body.append("".join(rose))
+    # title cartouche, a little ship and a flag mark
+    body.append(f'<rect x="28" y="24" width="430" height="58" rx="4" fill="#f6e7c1" fill-opacity="0.6" stroke="{INK}" stroke-width="1.4"/>'
+                f'<rect x="33" y="29" width="420" height="48" rx="3" fill="none" stroke="{INK}" stroke-opacity="0.45"/>'
+                f'<text x="243" y="54" text-anchor="middle" font-family="{SERIF}" font-size="20" font-weight="800" letter-spacing="3" fill="{INK}">TREASURE MAP</text>'
+                f'<text x="243" y="71" text-anchor="middle" font-family="{SERIF}" font-size="12" font-style="italic" fill="{INK_SOFT}">eleven projects buried along the trail · X marks the spot</text>')
+    body.append(f'<g><animateTransform attributeName="transform" type="translate" values="560 100;580 97;560 100" dur="6s" repeatCount="indefinite"/>{ship(0.75)}</g>')
+    save("treasure.svg", svg(W, H, "Treasure map: a red X for each of my 11 projects, joined by a dotted trail", "".join(body)))
 
 
 def island_card(i, isl):
@@ -216,7 +236,7 @@ def flag():
 
 
 if __name__ == "__main__":
-    grand_line()
+    treasure_map()
     for i, isl in enumerate(ISLANDS):
         island_card(i, isl)
     crew()
