@@ -7,6 +7,7 @@ Locally:  python3 scripts/log.py --from days.json   (a list of [date, count])
 """
 import datetime as dt
 import json
+import math
 import os
 import random
 import sys
@@ -53,6 +54,55 @@ def plural(n, word):
     return f"{n} {word}" + ("s" if n != 1 else "")
 
 
+def haki(cx, cy, rx, ry, seed=3):
+    """Conqueror's-haki style aura: a dark red glow behind the poster with black lightning
+    crackling out from it. Each bolt flashes on its own beat."""
+    rnd = random.Random(seed)
+    out = ['<defs><radialGradient id="aura" cx="0.5" cy="0.5" r="0.5">'
+           '<stop offset="0" stop-color="#000" stop-opacity="1"/><stop offset="0.4" stop-color="#2a0309" stop-opacity="0.95"/>'
+           '<stop offset="0.62" stop-color="#8a1022" stop-opacity="0.6"/><stop offset="0.82" stop-color="#b3142c" stop-opacity="0.22"/><stop offset="1" stop-color="#b3142c" stop-opacity="0"/></radialGradient>'
+           '<filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3.5"/></filter></defs>',
+           f'<ellipse cx="{cx}" cy="{cy}" rx="{rx * 1.75:.0f}" ry="{ry * 1.3:.0f}" fill="url(#aura)">'
+           f'<animate attributeName="opacity" values="0.85;1;0.8;1;0.85" dur="3.2s" repeatCount="indefinite"/></ellipse>']
+    bolts = []
+    for k in range(22):
+        a = k / 22 * 2 * math.pi + rnd.uniform(-0.15, 0.15)
+        # start on the poster's edge, run outwards in jagged steps, sometimes forking
+        x, y = cx + rx * 0.9 * math.cos(a), cy + ry * 0.9 * math.sin(a)
+        pts = [(x, y)]
+        ln = rnd.uniform(60, 120) if math.cos(a) > 0.3 else rnd.uniform(90, 170)
+        steps = 7
+        for _ in range(steps):
+            a2 = a + rnd.uniform(-0.6, 0.6)
+            x += ln / steps * math.cos(a2)
+            y += ln / steps * math.sin(a2)
+            pts.append((x, y))
+        d = "M" + " L".join(f"{px:.1f},{py:.1f}" for px, py in pts)
+        fork = ""
+        if rnd.random() < 0.6:
+            i = rnd.randint(2, 4)
+            fx, fy = pts[i]
+            fa = a + rnd.choice([-1, 1]) * rnd.uniform(0.5, 0.9)
+            fpts = [(fx, fy)]
+            for _ in range(3):
+                fx += 14 * math.cos(fa + rnd.uniform(-0.5, 0.5))
+                fy += 14 * math.sin(fa + rnd.uniform(-0.5, 0.5))
+                fpts.append((fx, fy))
+            fork = " M" + " L".join(f"{px:.1f},{py:.1f}" for px, py in fpts)
+        dur = rnd.uniform(1.6, 3.2)
+        on = rnd.uniform(0.05, 0.6)
+        flicker = (f'<animate attributeName="opacity" values="0;1;0.3;1;0;0" keyTimes="0;{on:.2f};{on+0.04:.2f};{on+0.08:.2f};{on+0.18:.2f};1" '
+                   f'dur="{dur:.1f}s" repeatCount="indefinite"/>')
+        bolts.append(f'<g opacity="0">{flicker}'
+                     f'<path d="{d}{fork}" fill="none" stroke="#ff1f3d" stroke-width="7" stroke-linejoin="round" filter="url(#glow)" opacity="0.9"/>'
+                     f'<path d="{d}{fork}" fill="none" stroke="#ff4d5e" stroke-width="3.2" stroke-linejoin="round"/>'
+                     f'<path d="{d}{fork}" fill="none" stroke="#050102" stroke-width="2" stroke-linejoin="round"/></g>')
+    # a few bolts that always show faintly, so a still screenshot still reads as haki
+    out.append(f'<g opacity="0.5">{"".join(b.replace(chr(60) + "g opacity=" + chr(34) + "0" + chr(34) + ">", "<g>", 1) for b in bolts[::2])}</g>')
+    out.append("".join(bolts))
+    return "".join(out)
+
+
 def wanted(total):
     W, H = 1000, 560
     bounty = f"{total * 1_000_000:,}"
@@ -89,7 +139,8 @@ def wanted(total):
     body = ['<defs><linearGradient id="night" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b1a2e"/>'
             '<stop offset="1" stop-color="#0f3352"/></linearGradient></defs>',
             f'<rect width="{W}" height="{H}" rx="14" fill="url(#night)"/>', stars, moon,
-            f'<clipPath id="frame"><rect width="{W}" height="{H}" rx="14"/></clipPath><g clip-path="url(#frame)">{waves}</g>',
+            f'<clipPath id="frame"><rect width="{W}" height="{H}" rx="14"/></clipPath><g clip-path="url(#frame)">{waves}'
+            f'{haki(px + pw / 2, py + ph / 2, pw / 2, ph / 2)}</g>',
             *poster, *lines]
     save("wanted.svg", svg(W, H, f"Wanted poster: Mishal, bounty {bounty}. Cybersecurity student at the University of Wollongong in Dubai.", "".join(body)))
 
