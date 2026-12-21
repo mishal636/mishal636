@@ -98,8 +98,8 @@ def wanted_poster(px, py, pw, ph, uri, bounty):
     """A wanted poster laid out like the ones in the anime: a heavy frame, a huge WANTED, a wide photo,
     DEAD OR ALIVE between scroll flourishes, the name, the bounty with the berry sign, fine print and
     the issuer at the foot."""
-    ink = "#4b3b2f"
-    font = 'font-family="Georgia,\'Times New Roman\',Times,serif" fill="#4b3b2f" lengthAdjust="spacingAndGlyphs"'
+    ink = INK
+    font = f'font-family="Georgia,\'Times New Roman\',Times,serif" fill="{INK}" lengthAdjust="spacingAndGlyphs"'
     f = 12                                    # frame thickness
     x0, y0, x1, y1 = px + f, py + f, px + pw - f, py + ph - f
     iw = x1 - x0
@@ -108,10 +108,10 @@ def wanted_poster(px, py, pw, ph, uri, bounty):
     rnd = random.Random(11)
     mottle = "".join(
         f'<ellipse cx="{px + rnd.uniform(0, pw):.0f}" cy="{py + rnd.uniform(0, ph):.0f}" rx="{rnd.uniform(25, 70):.0f}" ry="{rnd.uniform(18, 50):.0f}" '
-        f'fill="#7a6a55" opacity="{rnd.uniform(0.04, 0.08):.2f}"/>' for _ in range(14))
+        f'fill="#8a5a2b" opacity="{rnd.uniform(0.04, 0.09):.2f}"/>' for _ in range(14))
     defs = ('<defs><filter id="pgrain" x="0" y="0" width="100%" height="100%">'
             '<feTurbulence type="fractalNoise" baseFrequency="0.9" numOctaves="3" seed="4" result="n"/>'
-            '<feColorMatrix in="n" type="matrix" values="0 0 0 0 0.3  0 0 0 0 0.25  0 0 0 0 0.18  0 0 0 0.5 -0.15"/>'
+            '<feColorMatrix in="n" type="matrix" values="0 0 0 0 0.35  0 0 0 0 0.22  0 0 0 0 0.08  0 0 0 0.55 -0.12"/>'
             '<feComposite in2="SourceGraphic" operator="in"/></filter>'
             f'<clipPath id="pin"><rect x="{x0}" y="{y0}" width="{iw}" height="{y1 - y0}"/></clipPath></defs>')
     photo_x, photo_w = x0 + m * 0.6, iw - m * 1.2
@@ -139,8 +139,9 @@ def wanted_poster(px, py, pw, ph, uri, bounty):
         f'<path d="{torn}" transform="translate(6 8)" fill="#000" opacity="0.4"/>',
         f'<clipPath id="torn"><path d="{torn}"/></clipPath><g clip-path="url(#torn)">',
         defs,
-        f'<rect x="{px}" y="{py}" width="{pw}" height="{ph}" fill="#4e3d30"/>',
-        f'<rect x="{x0}" y="{y0}" width="{iw}" height="{y1 - y0}" fill="#e6dccb"/>',
+        f'<rect x="{px}" y="{py}" width="{pw}" height="{ph}" fill="#5a3a1c"/>',
+        '<linearGradient id="wpg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f6e7c1"/><stop offset="0.55" stop-color="#ecd5a0"/><stop offset="1" stop-color="#dcbd80"/></linearGradient>',
+        f'<rect x="{x0}" y="{y0}" width="{iw}" height="{y1 - y0}" fill="url(#wpg)"/>',
         f'<g clip-path="url(#pin)">{mottle}<rect x="{x0}" y="{y0}" width="{iw}" height="{y1 - y0}" fill="#000" filter="url(#pgrain)"/></g>',
         f'<rect x="{x0 + 3}" y="{y0 + 3}" width="{iw - 6}" height="{y1 - y0 - 6}" fill="none" stroke="{ink}" stroke-width="1.2"/>',
         f'<text x="{x0 + m * 0.5}" y="{at(0.18)}" textLength="{iw - m}" font-size="74" font-weight="700" {font}>WANTED</text>',
@@ -148,6 +149,7 @@ def wanted_poster(px, py, pw, ph, uri, bounty):
         f'<clipPath id="ph"><rect x="{photo_x}" y="{photo_y}" width="{photo_w}" height="{photo_h}"/></clipPath>',
         f'<image href="{uri}" xlink:href="{uri}" x="{photo_x}" y="{photo_y}" width="{photo_w}" height="{photo_h}" '
         f'preserveAspectRatio="xMidYMid slice" clip-path="url(#ph)"/>',
+        f'<rect x="{photo_x}" y="{photo_y}" width="{photo_w}" height="{photo_h}" fill="#c9a15f" opacity="0.16"/>',
         scroll(x0 + m * 0.35, at(0.645), at(0.85), -1),
         scroll(x1 - m * 0.35, at(0.645), at(0.85), 1),
         f'<text x="{x0 + m * 1.1}" y="{at(0.685)}" textLength="{iw - m * 2.2}" font-size="25" letter-spacing="4" {font}>DEAD OR ALIVE</text>',
@@ -190,11 +192,11 @@ def wear(px, py, pw, ph):
     rnd = random.Random(33)
     out = ['<defs><filter id="fade" x="0" y="0" width="100%" height="100%">'
            '<feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="4" seed="7" result="n"/>'
-           '<feColorMatrix in="n" type="matrix" values="0 0 0 0 0.92  0 0 0 0 0.87  0 0 0 0 0.76  0 0 0 2.6 -1.35"/>'
+           '<feColorMatrix in="n" type="matrix" values="0 0 0 0 0.96  0 0 0 0 0.9  0 0 0 0 0.74  0 0 0 2.6 -1.35"/>'
            '<feComposite in2="SourceGraphic" operator="in"/></filter>'
            '<filter id="scuff" x="0" y="0" width="100%" height="100%">'
            '<feTurbulence type="fractalNoise" baseFrequency="0.6" numOctaves="2" seed="13" result="n"/>'
-           '<feColorMatrix in="n" type="matrix" values="0 0 0 0 0.95  0 0 0 0 0.92  0 0 0 0 0.84  0 0 0 3 -2.2"/>'
+           '<feColorMatrix in="n" type="matrix" values="0 0 0 0 0.97  0 0 0 0 0.92  0 0 0 0 0.78  0 0 0 3 -2.2"/>'
            '<feComposite in2="SourceGraphic" operator="in"/></filter>'
            '<radialGradient id="burn" cx="0.5" cy="0.5" r="0.72"><stop offset="0.55" stop-color="#3a2410" stop-opacity="0"/>'
            '<stop offset="0.9" stop-color="#3a2410" stop-opacity="0.35"/><stop offset="1" stop-color="#2a1808" stop-opacity="0.7"/></radialGradient></defs>',
