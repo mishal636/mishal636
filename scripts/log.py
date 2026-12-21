@@ -64,22 +64,12 @@ def wanted(total):
         f'<path fill="{c}" d="M0,{y} q62,-{a} 125,0 t125,0 t125,0 t125,0 t125,0 t125,0 t125,0 t125,0 t125,0 V{H} H0Z">'
         f'<animateTransform attributeName="transform" type="translate" values="0 0;-125 0" dur="{d}s" repeatCount="indefinite"/></path>'
         for y, a, c, d in [(470, 14, "#0d3a5a", 7), (495, 12, "#0a2f4a", 5), (520, 10, "#072338", 4)])
-    px, py, pw, ph = 70, 44, 330, 470
-    poster = [f'<g transform="rotate(-2.5 {px + pw/2} {py + ph/2})">',
-              f'<rect x="{px+6}" y="{py+8}" width="{pw}" height="{ph}" rx="6" fill="#000" opacity="0.35"/>',
-              paper(px, py, pw, ph, "w", seed=5),
-              f'<text x="{px + pw/2}" y="{py + 82}" text-anchor="middle" font-family="{SERIF}" font-size="66" font-weight="900" letter-spacing="2" fill="{INK}">WANTED</text>',
-              f'<clipPath id="ph"><rect x="{px+38}" y="{py+100}" width="{pw-76}" height="210"/></clipPath>',
-              f'<rect x="{px+34}" y="{py+96}" width="{pw-68}" height="218" fill="#2a1a0a"/>',
-              f'<image href="{uri}" xlink:href="{uri}" x="{px+38}" y="{py+100}" width="{pw-76}" height="210" preserveAspectRatio="xMidYMid slice" clip-path="url(#ph)"/>',
-              f'<rect x="{px+38}" y="{py+100}" width="{pw-76}" height="210" fill="#c9a15f" opacity="0.18"/>',
-              f'<text x="{px + pw/2}" y="{py + 342}" text-anchor="middle" font-family="{SERIF}" font-size="17" font-weight="700" letter-spacing="5" fill="{INK}">DEAD OR ALIVE</text>',
-              f'<text x="{px + pw/2}" y="{py + 392}" text-anchor="middle" font-family="{SERIF}" font-size="46" font-weight="900" letter-spacing="3" fill="{INK}">MISHAL</text>',
-              f'<text x="{px + pw/2}" y="{py + 432}" text-anchor="middle" font-family="{SERIF}" font-size="28" font-weight="900" fill="{INK}">'
-              f'<tspan font-size="30">฿</tspan> {bounty}-</text>',
-              f'<text x="{px + pw/2}" y="{py + 455}" text-anchor="middle" font-family="{SERIF}" font-size="9" letter-spacing="3" fill="{INK_SOFT}">ISSUED BY THE BLUE TEAM</text>',
+    px, py, pw, ph = 80, 28, 330, 500
+    poster = [f'<g transform="rotate(-2 {px + pw/2} {py + ph/2})">',
+              f'<rect x="{px+6}" y="{py+8}" width="{pw}" height="{ph}" fill="#000" opacity="0.35"/>',
+              wanted_poster(px, py, pw, ph, uri, bounty),
               '</g>',
-              f'<circle cx="{px + pw/2 + 8}" cy="{py + 10}" r="7" fill="{RED}"/><circle cx="{px + pw/2 + 6}" cy="{py + 8}" r="2.5" fill="#fff" opacity="0.6"/>']
+              f'<circle cx="{px + pw/2 + 6}" cy="{py + 12}" r="7" fill="{RED}"/><circle cx="{px + pw/2 + 4}" cy="{py + 10}" r="2.5" fill="#fff" opacity="0.6"/>']
     tx = 470
     lines = [
         label(tx, 92, "CAPTAIN'S LOG", GOLD, 13),
@@ -103,6 +93,45 @@ def wanted(total):
             f'<clipPath id="frame"><rect width="{W}" height="{H}" rx="14"/></clipPath><g clip-path="url(#frame)">{waves}</g>',
             *poster, *lines]
     save("wanted.svg", svg(W, H, f"Wanted poster: Mishal, bounty {bounty}. Cybersecurity student at the University of Wollongong in Dubai.", "".join(body)))
+
+
+def wanted_poster(px, py, pw, ph, uri, bounty):
+    """A wanted poster laid out the way the anime lays them out: a huge WANTED, a wide photo,
+    DEAD OR ALIVE, the name, then the bounty with the berry sign and a trailing dash."""
+    m = 24                      # side margin
+    iw = pw - 2 * m             # inner width
+    cx = px + pw / 2
+    cond = 'font-family="Georgia,\'Times New Roman\',Times,serif" font-weight="900" fill="#3a2a1a" lengthAdjust="spacingAndGlyphs"'
+    rnd = random.Random(11)
+    stains = "".join(
+        f'<ellipse cx="{px + rnd.uniform(0, pw):.0f}" cy="{py + rnd.uniform(0, ph):.0f}" rx="{rnd.uniform(20, 60):.0f}" ry="{rnd.uniform(14, 40):.0f}" '
+        f'fill="#8a5a2b" opacity="{rnd.uniform(0.04, 0.09):.2f}"/>' for _ in range(9))
+    photo_y, photo_h = py + 92, 210
+    fine = ["This pirate breaks into websites and networks to find the holes before",
+            "anyone else does, then builds the fixes that close them. Approach with",
+            "an internship offer. Reports of scam sites should be sent to Trust VerifEye."]
+    # berry sign: a B with two strokes through it
+    by = py + 434
+    berry = (f'<text x="{px + m}" y="{by}" font-size="40" {cond}>B</text>'
+             f'<rect x="{px + m + 8}" y="{by - 36}" width="3" height="42" fill="#3a2a1a"/>'
+             f'<rect x="{px + m + 16}" y="{by - 36}" width="3" height="42" fill="#3a2a1a"/>')
+    return "".join([
+        paper(px, py, pw, ph, "w", seed=5, rx=2, border=False),
+        f'<g clip-path="url(#pclip)">{stains}</g><clipPath id="pclip"><rect x="{px}" y="{py}" width="{pw}" height="{ph}"/></clipPath>',
+        f'<text x="{px + m - 2}" y="{py + 80}" textLength="{iw + 4}" font-size="78" {cond}>WANTED</text>',
+        f'<rect x="{px + m}" y="{photo_y}" width="{iw}" height="{photo_h}" fill="#2a1d10"/>',
+        f'<clipPath id="ph"><rect x="{px + m + 3}" y="{photo_y + 3}" width="{iw - 6}" height="{photo_h - 6}"/></clipPath>',
+        f'<image href="{uri}" xlink:href="{uri}" x="{px + m + 3}" y="{photo_y + 3}" width="{iw - 6}" height="{photo_h - 6}" '
+        f'preserveAspectRatio="xMidYMid slice" clip-path="url(#ph)"/>',
+        f'<rect x="{px + m + 3}" y="{photo_y + 3}" width="{iw - 6}" height="{photo_h - 6}" fill="#b98a4a" opacity="0.14"/>',
+        f'<text x="{px + m + 18}" y="{photo_y + photo_h + 34}" textLength="{iw - 36}" font-size="28" {cond}>DEAD OR ALIVE</text>',
+        f'<text x="{px + m}" y="{photo_y + photo_h + 82}" textLength="{iw}" font-size="48" {cond}>MISHAL</text>',
+        berry,
+        f'<text x="{px + m + 34}" y="{by}" textLength="{iw - 34}" font-size="36" {cond}>{bounty}-</text>',
+        *[f'<text x="{px + m}" y="{py + ph - 36 + k*8}" font-family="Georgia,serif" font-size="6" fill="#5a4630">{e(t)}</text>' for k, t in enumerate(fine)],
+        f'<text x="{px + pw - m}" y="{py + ph - 14}" text-anchor="end" font-family="Georgia,serif" font-size="14" font-weight="900" '
+        f'letter-spacing="1" fill="#3a2a1a">BLUE TEAM</text>',
+    ])
 
 
 def ship_log(days):
