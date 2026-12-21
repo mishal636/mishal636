@@ -165,8 +165,8 @@ def ukiyoe(W, H):
                     for x, y in [(640 + rnd.uniform(0, 220), 26 + rnd.uniform(0, 50)) for _ in range(11)])
     out.append(f'<g><animateTransform attributeName="transform" type="translate" values="0 0;-30 6;0 0" dur="18s" repeatCount="indefinite"/>{birds}</g>')
     # the mountain, far off, with a jagged snow cap
-    out.append('<path d="M490,470 L598,412 Q650,374 678,346 L690,340 L702,346 Q730,374 782,412 L890,470 Z" fill="url(#mtn)" stroke="#4d5f70" stroke-width="1.2"/>'
-               '<path d="M650,374 Q670,354 678,346 L690,340 L702,346 Q710,354 730,374 L720,380 L712,370 L702,384 L692,372 L682,386 L672,372 L662,382 Z" fill="#fbf6ea" stroke="#4d5f70" stroke-width="1"/>')
+    out.append('<path d="M490,470 L598,442 Q650,404 678,376 L690,370 L702,376 Q730,404 782,442 L890,470 Z" fill="url(#mtn)" stroke="#4d5f70" stroke-width="1.2"/>'
+               '<path d="M650,404 Q670,384 678,376 L690,370 L702,376 Q710,384 730,404 L720,410 L712,400 L702,414 L692,402 L682,416 L672,402 L662,412 Z" fill="#fbf6ea" stroke="#4d5f70" stroke-width="1"/>')
     # a low headland on the horizon
     out.append('<path d="M420,470 Q450,450 490,454 Q520,444 556,460 L566,470 Z" fill="#4c6b5a" stroke="#2c4034" stroke-width="1"/>')
     # the sea, with fine ripple lines
@@ -198,22 +198,31 @@ def wanted(total):
               wanted_poster(px, py, pw, ph, uri, bounty),
               '</g>',
               f'<circle cx="{px + pw/2 + 6}" cy="{py + 12}" r="7" fill="{RED}"/><circle cx="{px + pw/2 + 4}" cy="{py + 10}" r="2.5" fill="#fff" opacity="0.6"/>']
-    tx = 470
+    tx = 488
+    # the log sits on a paper title block, like the cartouche on a woodblock print
+    panel = (f'<rect x="458" y="58" width="486" height="314" rx="4" fill="#1a1410" opacity="0.25" transform="translate(5 6)"/>'
+             f'<rect x="458" y="58" width="486" height="314" rx="4" fill="#f4ead2" stroke="#1a1410" stroke-width="2"/>'
+             f'<rect x="466" y="66" width="470" height="298" rx="2" fill="none" stroke="#1a1410" stroke-opacity="0.55" stroke-width="1"/>'
+             f'<rect x="458" y="58" width="486" height="314" rx="4" filter="url(#woodgrain)"/>'
+             f'<rect x="914" y="74" width="18" height="96" fill="{RED}"/>'
+             f'<rect x="917" y="77" width="12" height="90" fill="none" stroke="#f4ead2" stroke-opacity="0.7" stroke-width="0.8"/>')
     lines = [
-        label(tx, 92, "CAPTAIN'S LOG", RED, 13),
-        f'<text x="{tx}" y="146" font-family="{SERIF}" font-size="42" font-weight="800" fill="#1f1610" stroke="#f3e8cf" stroke-width="4" paint-order="stroke">Mishal Mohammed</text>',
-        f'<text x="{tx}" y="180" font-family="{SERIF}" font-size="18" font-style="italic" fill="#3b2614" stroke="#f3e8cf" stroke-width="4" paint-order="stroke">Cybersecurity student, University of Wollongong in Dubai</text>',
-        label(tx, 232, "WANTED FOR", RED, 12),
+        panel,
+        label(tx, 100, "CAPTAIN'S LOG", RED, 13),
+        f'<text x="{tx}" y="146" font-family="{SERIF}" font-size="40" font-weight="800" fill="#1f1610">Mishal Mohammed</text>',
+        f'<text x="{tx}" y="174" font-family="{SERIF}" font-size="16.5" font-style="italic" fill="{INK}">Cybersecurity student, University of Wollongong in Dubai</text>',
+        f'<line x1="{tx}" y1="194" x2="900" y2="194" stroke="#1a1410" stroke-opacity="0.3" stroke-dasharray="3 4"/>',
+        label(tx, 220, "WANTED FOR", RED, 12),
     ]
     crimes = ["Finding the holes in websites and networks", "Building the thing that closes them",
               "Trust VerifEye, a browser extension that spots scams"]
     for k, c in enumerate(crimes):
-        y = 264 + k * 30
-        lines.append(f'<path d="M{tx+2},{y-5} l6,-6 l6,6 l-6,6z" fill="{RED}"/>'
-                     f'<text x="{tx + 24}" y="{y}" font-family="{SERIF}" font-size="17" fill="#1f1610" stroke="#f3e8cf" stroke-width="4" paint-order="stroke">{e(c)}</text>')
-    lines.append(f'<text x="{tx}" y="384" font-family="{SERIF}" font-size="15" fill="#3b2614" stroke="#f3e8cf" stroke-width="4" paint-order="stroke">'
+        y = 248 + k * 26
+        lines.append(f'<path d="M{tx+2},{y-5} l5,-5 l5,5 l-5,5z" fill="{RED}"/>'
+                     f'<text x="{tx + 20}" y="{y}" font-family="{SERIF}" font-size="16" fill="#1f1610">{e(c)}</text>')
+    lines.append(f'<text x="{tx}" y="332" font-family="{SERIF}" font-size="14" fill="{INK}">'
                  f'Last seen in Dubai · graduating 2027 · {plural(total, "contribution")} this year</text>')
-    lines.append(f'<text x="{tx}" y="414" font-family="{SERIF}" font-size="14" font-style="italic" fill="{RED}" stroke="#f3e8cf" stroke-width="4" paint-order="stroke">The bounty rises with every contribution.</text>')
+    lines.append(f'<text x="{tx}" y="354" font-family="{SERIF}" font-size="13.5" font-style="italic" fill="{RED}">The bounty rises with every contribution.</text>')
     body = [f'<clipPath id="frame"><rect width="{W}" height="{H}" rx="14"/></clipPath><g clip-path="url(#frame)">{ukiyoe(W, H)}'
             f'{haki(px + pw / 2, py + ph / 2, pw / 2, ph / 2)}</g>',
             f'<rect x="1" y="1" width="{W - 2}" height="{H - 2}" rx="14" fill="none" stroke="#1a1410" stroke-width="3"/>',
