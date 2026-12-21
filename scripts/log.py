@@ -114,7 +114,9 @@ def wave(tx, ty, sx, sy, seed, uid):
     rnd = random.Random(seed)
     body = ("M0,0 C20,-120 60,-240 150,-270 C220,-292 290,-262 312,-214 C322,-190 302,-168 282,-178 "
             "C300,-202 268,-234 230,-226 C182,-216 170,-150 210,-90 C250,-30 360,-10 520,0 Z")
-    out = [f'<g transform="translate({tx} {ty}) scale({sx} {sy})">',
+    out = [f'<g transform="translate({tx} {ty}) scale({sx} {sy})"><g>'
+           f'<animateTransform attributeName="transform" type="rotate" values="0 0 0;3.5 0 0;-1 0 0;0 0 0" keyTimes="0;0.45;0.8;1" '
+           f'dur="{5 + seed % 3}s" calcMode="spline" keySplines="0.4 0 0.6 1;0.4 0 0.6 1;0.4 0 0.6 1" repeatCount="indefinite"/>',
            f'<clipPath id="wc{uid}"><path d="{body}"/></clipPath>',
            f'<path d="{body}" fill="url(#seag)" stroke="#0f2c4a" stroke-width="2.2" stroke-linejoin="round"/>',
            f'<g clip-path="url(#wc{uid})">']
@@ -144,8 +146,8 @@ def wave(tx, ty, sx, sy, seed, uid):
         x, y = 300 + rnd.uniform(-20, 60), -240 + rnd.uniform(-60, 50)
         out.append(f'<circle cx="{x:.0f}" cy="{y:.0f}" r="{rnd.uniform(1.6, 3.6):.1f}" fill="{FOAM}" stroke="#0f2c4a" stroke-width="0.8">'
                    f'<animate attributeName="opacity" values="1;0.25;1" dur="{rnd.uniform(2, 4):.1f}s" begin="{rnd.uniform(0, 2):.1f}s" repeatCount="indefinite"/></circle>')
-    out.append('</g>')
-    return f'<g><animateTransform attributeName="transform" type="translate" values="0 0;0 -4;0 0" dur="6s" repeatCount="indefinite"/>{"".join(out)}</g>'
+    out.append('</g></g>')
+    return f'<g><animateTransform attributeName="transform" type="translate" values="0 0;0 -7;0 0" dur="5s" repeatCount="indefinite"/>{"".join(out)}</g>'
 
 
 def ukiyoe(W, H):
@@ -171,10 +173,12 @@ def ukiyoe(W, H):
     out.append('<path d="M420,470 Q450,450 490,454 Q520,444 556,460 L566,470 Z" fill="#4c6b5a" stroke="#2c4034" stroke-width="1"/>')
     # the sea, with fine ripple lines
     out.append(f'<rect x="0" y="466" width="{W}" height="{H - 466}" fill="url(#seag)"/>')
+    ripples = []
     for k in range(14):
         y = 476 + k * 6.5
         x = rnd.uniform(420, 900)
-        out.append(f'<path d="M{x:.0f},{y:.0f} q10,-3 20,0 t20,0 t20,0" fill="none" stroke="{FOAM}" stroke-opacity="0.55" stroke-width="1"/>')
+        ripples.append(f'<path d="M{x:.0f},{y:.0f} q10,-3 20,0 t20,0 t20,0" fill="none" stroke="{FOAM}" stroke-opacity="0.55" stroke-width="1"/>')
+    out.append(f'<g><animateTransform attributeName="transform" type="translate" values="0 0;-26 0;0 0" dur="7s" repeatCount="indefinite"/>{"".join(ripples)}</g>')
     # a pine bough hanging into the top right corner
     pine = ['<path d="M1004,-4 Q960,40 930,70 Q900,96 868,104" fill="none" stroke="#4a3221" stroke-width="7" stroke-linecap="round"/>',
             '<path d="M960,40 Q940,30 912,34" fill="none" stroke="#4a3221" stroke-width="4" stroke-linecap="round"/>']
@@ -184,6 +188,13 @@ def ukiyoe(W, H):
             pine.append(f'<path d="M{x - r * 0.8 + k * r * 0.32:.0f},{y + 2} l{rnd.uniform(-3, 3):.0f},-7" stroke="#6f9a6a" stroke-width="1"/>')
     out.append(f'<g>{"".join(pine)}</g>')
     out.append(wave(-70, H + 6, 1.15, 1.25, 7, "l"))
+    # a rolling swell along the front: one period is 125 wide, so sliding it by 125 loops seamlessly
+    crest = "".join(f" q31,-16 62,-4 q20,8 63,4" for _ in range(11))
+    lip = "".join(f'<circle cx="{40 + k * 125}" cy="{H - 34}" r="4" fill="{FOAM}" stroke="#0f2c4a" stroke-width="0.8"/>'
+                  f'<circle cx="{50 + k * 125}" cy="{H - 36}" r="3" fill="{FOAM}" stroke="#0f2c4a" stroke-width="0.8"/>' for k in range(11))
+    out.append(f'<g><animateTransform attributeName="transform" type="translate" values="0 0;-125 0" dur="6s" repeatCount="indefinite"/>'
+               f'<path d="M0,{H - 30}{crest} V{H + 10} H0Z" fill="{SEA}" stroke="#0f2c4a" stroke-width="1.5"/>'
+               f'<path d="M0,{H - 30}{crest}" fill="none" stroke="{FOAM}" stroke-opacity="0.8" stroke-width="2" transform="translate(0 3)"/>{lip}</g>')
     out.append(wave(W + 40, H + 6, -0.95, 0.62, 8, "r"))
     out.append(f'<rect width="{W}" height="{H}" filter="url(#woodgrain)"/>')
     return "".join(out)
