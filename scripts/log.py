@@ -55,57 +55,90 @@ def plural(n, word):
     return f"{n} {word}" + ("s" if n != 1 else "")
 
 
+def jag(x0, y0, x1, y1, rnd, levels=5, rough=0.22):
+    """Lightning path by midpoint displacement: big bends first, then ever finer zigzags."""
+    pts = [(x0, y0), (x1, y1)]
+    amp = math.hypot(x1 - x0, y1 - y0) * rough
+    for _ in range(levels):
+        new = [pts[0]]
+        for (ax, ay), (bx, by) in zip(pts, pts[1:]):
+            dx, dy = bx - ax, by - ay
+            ln = math.hypot(dx, dy) or 1
+            off = rnd.uniform(-amp, amp)
+            new += [((ax + bx) / 2 - dy / ln * off, (ay + by) / 2 + dx / ln * off), (bx, by)]
+        pts = new
+        amp *= 0.55
+    return pts
+
+
+def ribbon(pts, w0, w1):
+    """A filled outline round the path whose width tapers from w0 to w1, so a bolt is thick at
+    its root and dies away to a needle point."""
+    n = len(pts)
+    left, right = [], []
+    for i, (x, y) in enumerate(pts):
+        px, py = pts[max(i - 1, 0)]
+        qx, qy = pts[min(i + 1, n - 1)]
+        dx, dy = qx - px, qy - py
+        ln = math.hypot(dx, dy) or 1
+        w = (w0 + (w1 - w0) * (i / (n - 1)) ** 0.8) / 2
+        left.append((x - dy / ln * w, y + dx / ln * w))
+        right.append((x + dy / ln * w, y - dx / ln * w))
+    ring = left + right[::-1]
+    return "M" + " L".join(f"{x:.1f},{y:.1f}" for x, y in ring) + "Z"
+
+
+def bolt(x0, y0, a, ln, w0, rnd, depth=0):
+    """One bolt and its forks, as a list of tapered outlines."""
+    x1, y1 = x0 + ln * math.cos(a), y0 + ln * math.sin(a)
+    pts = jag(x0, y0, x1, y1, rnd)
+    shapes = [ribbon(pts, w0, 0.6)]
+    if depth < 2:
+        for _ in range(rnd.randint(1, 3 - depth)):
+            i = rnd.randint(len(pts) // 5, len(pts) * 3 // 4)
+            t = i / (len(pts) - 1)
+            fa = a + rnd.choice([-1, 1]) * rnd.uniform(0.35, 0.9)
+            shapes += bolt(*pts[i], fa, ln * (1 - t) * rnd.uniform(0.35, 0.7), max(1.2, w0 * (1 - t) * 0.65), rnd, depth + 1)
+    return shapes
+
+
 def haki(cx, cy, rx, ry, seed=3):
-    """Conqueror's-haki style aura: a dark red glow behind the poster with black lightning
-    crackling out from it. Each bolt flashes on its own beat."""
+    """Conqueror's haki as the anime draws it: a dark red pressure glow behind the poster and black
+    lightning with a red rim tearing outwards from it, thick at the root, jagged, forking and
+    tapering to a point. They crackle in bursts. Returns (glow and the bolts that stay faintly lit,
+    the flashing bolts) so the caller can layer the log panel between them."""
     rnd = random.Random(seed)
     out = ['<defs><radialGradient id="aura" cx="0.5" cy="0.5" r="0.5">'
            '<stop offset="0" stop-color="#000" stop-opacity="1"/><stop offset="0.4" stop-color="#2a0309" stop-opacity="0.95"/>'
            '<stop offset="0.62" stop-color="#8a1022" stop-opacity="0.6"/><stop offset="0.82" stop-color="#b3142c" stop-opacity="0.22"/><stop offset="1" stop-color="#b3142c" stop-opacity="0"/></radialGradient>'
-           '<filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="3.5"/></filter></defs>',
+           '<filter id="glow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="4"/></filter></defs>',
            f'<ellipse cx="{cx}" cy="{cy}" rx="{rx * 1.75:.0f}" ry="{ry * 1.3:.0f}" fill="url(#aura)">'
            f'<animate attributeName="opacity" values="0.85;1;0.8;1;0.85" dur="3.2s" repeatCount="indefinite"/></ellipse>']
-    bolts = []
-    for k in range(30):
-        a = k / 30 * 2 * math.pi + rnd.uniform(-0.12, 0.12)
-        # start on the poster's edge and run out across the whole scene in jagged steps;
-        # a few are heavy, most are medium or fine
-        x, y = cx + rx * 0.9 * math.cos(a), cy + ry * 0.9 * math.sin(a)
-        pts = [(x, y)]
-        ln = rnd.uniform(140, 260) if math.cos(a) < -0.3 else rnd.uniform(180, 720) if math.cos(a) > 0.3 else rnd.uniform(120, 320)
-        wf = rnd.choices([0.6, 1, 1.8, 3], weights=[3, 4, 3, 2])[0]
-        steps = max(6, int(ln / 26))
-        for _ in range(steps):
-            a2 = a + rnd.uniform(-0.65, 0.65)
-            x += ln / steps * math.cos(a2)
-            y += ln / steps * math.sin(a2)
-            pts.append((x, y))
-        d = "M" + " L".join(f"{px:.1f},{py:.1f}" for px, py in pts)
-        # forks branch off along the way, thinner than their bolt
-        forks = ""
-        for _ in range(rnd.randint(1, 1 + steps // 6)):
-            i = rnd.randint(2, len(pts) - 2)
-            fx, fy = pts[i]
-            fa = a + rnd.choice([-1, 1]) * rnd.uniform(0.5, 1.0)
-            fpts = [(fx, fy)]
-            for _ in range(rnd.randint(3, 6)):
-                fx += 18 * math.cos(fa + rnd.uniform(-0.5, 0.5))
-                fy += 18 * math.sin(fa + rnd.uniform(-0.5, 0.5))
-                fpts.append((fx, fy))
-            forks += " M" + " L".join(f"{px:.1f},{py:.1f}" for px, py in fpts)
-        dur = rnd.uniform(1.6, 3.4)
-        on = rnd.uniform(0.05, 0.6)
-        flicker = (f'<animate attributeName="opacity" values="0;1;0.3;1;0;0" keyTimes="0;{on:.2f};{on+0.04:.2f};{on+0.08:.2f};{on+0.18:.2f};1" '
-                   f'dur="{dur:.1f}s" repeatCount="indefinite"/>')
-        stroke = lambda col, w, extra="": f'fill="none" stroke="{col}" stroke-width="{w:.1f}" stroke-linejoin="round" stroke-linecap="round"{extra}'
-        bolts.append(f'<g opacity="0">{flicker}'
-                     f'<path d="{d}" {stroke("#ff1f3d", 7 * wf, chr(32) + "filter=" + chr(34) + "url(#glow)" + chr(34) + " opacity=" + chr(34) + "0.9" + chr(34))}/>'
-                     f'<path d="{d}" {stroke("#ff4d5e", 3.2 * wf)}/><path d="{d}" {stroke("#050102", 2 * wf)}/>'
-                     f'<path d="{forks}" {stroke("#ff4d5e", 2.2 * max(0.6, wf * 0.5))}/><path d="{forks}" {stroke("#050102", 1.3 * max(0.6, wf * 0.5))}/></g>')
-    # half the bolts also stay faintly lit (behind the log panel), so a still screenshot still reads as haki;
-    # returns (aura and faint bolts, flashing bolts) so the caller can layer the panel between them
-    still = "".join(re.sub(r"<animate [^>]*/>", "", b.replace('<g opacity="0">', "<g>", 1), count=1) for b in bolts[::2])
-    out.append(f'<g opacity="0.6">{still}</g>')
+
+    def draw(shapes):
+        d = " ".join(shapes)
+        return (f'<path d="{d}" fill="#ff1f3d" stroke="#ff1f3d" stroke-width="6" stroke-linejoin="round" filter="url(#glow)" opacity="0.85"/>'
+                f'<path d="{d}" fill="#ff3a4c" stroke="#ff3a4c" stroke-width="2.2" stroke-linejoin="round"/>'
+                f'<path d="{d}" fill="#070103"/>')
+
+    bolts, still = [], []
+    n = 18
+    for k in range(n):
+        a = k / n * 2 * math.pi + rnd.uniform(-0.15, 0.15)
+        # roots sit just inside the poster's edge, so each bolt tears out from behind it
+        x0, y0 = cx + rx * 0.85 * math.cos(a), cy + ry * 0.85 * math.sin(a)
+        ln = rnd.uniform(140, 240) if math.cos(a) < -0.3 else rnd.uniform(260, 620) if math.cos(a) > 0.3 else rnd.uniform(150, 300)
+        w0 = rnd.choices([4, 7, 11, 15], weights=[3, 4, 3, 2])[0]
+        art = draw(bolt(x0, y0, a, ln, w0, rnd))
+        # three bursts a cycle; each bolt joins one, flashes twice and fades
+        burst = [0.05, 0.38, 0.7][k % 3] + rnd.uniform(0, 0.05)
+        flicker = (f'<animate attributeName="opacity" values="0;1;0.2;1;0.6;0;0" '
+                   f'keyTimes="0;{burst:.3f};{burst + 0.02:.3f};{burst + 0.04:.3f};{burst + 0.1:.3f};{burst + 0.17:.3f};1" dur="3.6s" repeatCount="indefinite"/>')
+        bolts.append(f'<g opacity="0">{flicker}{art}</g>')
+        if k % 2 == 0:
+            still.append(art)
+    # half stay faintly lit so a still screenshot still reads as haki
+    out.append(f'<g opacity="0.45">{"".join(still)}</g>')
     return "".join(out), "".join(bolts)
 
 
