@@ -425,11 +425,25 @@ def ship_log(days):
     return total
 
 
+def refresh_avatar():
+    """Fetch the current GitHub avatar, so a new profile picture reaches the poster on the next run."""
+    try:
+        req = urllib.request.Request(f"https://avatars.githubusercontent.com/{USER}?s=320", headers={"User-Agent": "profile-readme"})
+        with urllib.request.urlopen(req, timeout=20) as r:
+            data = r.read()
+        if data[:3] == b"\xff\xd8\xff":          # only keep it if it really is a JPEG
+            with open(os.path.join(os.path.dirname(__file__), "..", "assets", "avatar.jpg"), "wb") as f:
+                f.write(data)
+    except OSError as err:
+        print("avatar not refreshed:", err)
+
+
 if __name__ == "__main__":
     if len(sys.argv) == 3 and sys.argv[1] == "--from":
         with open(sys.argv[2]) as f:
             days = [tuple(d) for d in json.load(f)]
     else:
+        refresh_avatar()
         days = fetch()
     days.sort()
     total = ship_log(days)
