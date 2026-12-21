@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <img src="assets/galaxy.svg" width="100%" alt="Repo galaxy: seven public repositories and the languages they use">
+  <img src="assets/galaxy.svg" width="100%" alt="Repo galaxy: all 13 repositories, sized by file count, and the languages they use">
 </p>
 
 ## Trust VerifEye
