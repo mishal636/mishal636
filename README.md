@@ -8,7 +8,7 @@
 
 [![Trust VerifEye. Know before you type.](https://raw.githubusercontent.com/mishal636/Trust-VerifEye-Showcase/main/images/banner.jpg)](https://github.com/mishal636/Trust-VerifEye-Showcase)
 
-<p align="center">My flagship: a Chrome extension that checks every website you open and warns you about scams and phishing before you type anything.<br>Version 2 is on the <a href="https://chromewebstore.google.com/detail/trust-verifeye/gkmjnnoefnmigpjpgkmbhagibnjaodao">Chrome Web Store</a>. <a href="https://github.com/mishal636/Trust-VerifEye-Showcase">See how it changed from version 1</a>.</p>
+<p align="center">My flagship: a Chrome extension that checks every website you open and warns you about scams and phishing before you type anything.<br>Its website is <a href="https://trustverifeye.com">trustverifeye.com</a>. Version 2 is on the <a href="https://chromewebstore.google.com/detail/trust-verifeye/gkmjnnoefnmigpjpgkmbhagibnjaodao">Chrome Web Store</a>. <a href="https://github.com/mishal636/Trust-VerifEye-Showcase">See how it changed from version 1</a>.</p>
 
 <table>
   <tr>
@@ -25,7 +25,7 @@
   </tr>
   <tr>
     <td width="50%"><a href="https://github.com/mishal636/Library-Management-System-Python-OOP-"><img src="assets/island-07.svg" width="100%" alt="Island 07: Library management system"></a></td>
-    <td width="50%"><img src="assets/island-08.svg" width="100%" alt="Island 08: Trust VerifEye website (private)"></td>
+    <td width="50%"><a href="https://trustverifeye.com"><img src="assets/island-08.svg" width="100%" alt="Island 08: Trust VerifEye website, trustverifeye.com (private code)"></a></td>
   </tr>
   <tr>
     <td width="50%"><img src="assets/island-09.svg" width="100%" alt="Island 09: RPD command terminal (private)"></td>
